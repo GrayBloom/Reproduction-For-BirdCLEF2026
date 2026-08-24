@@ -354,3 +354,48 @@ e006_regnety032_kd_lss_pl2
 - 能查看模型对一个音频的 Top-K 预测。
 
 只有这些都通过后，才进入 Perch distillation。否则直接上 Noisy Student 会很难定位错误。
+
+## 11. 当前 baseline 代码和运行命令
+
+代码结构：
+
+```text
+src/birdclef2026/config.py
+src/birdclef2026/data.py
+src/birdclef2026/model.py
+src/birdclef2026/losses.py
+src/birdclef2026/metrics.py
+src/birdclef2026/train_sed_baseline.py
+scripts/smoke_test_sed_baseline.py
+scripts/run_sed_baseline.ps1
+```
+
+先做 CPU smoke test：
+
+```bash
+python scripts/smoke_test_sed_baseline.py
+```
+
+租用 4090/4090D 后，先用较保守的 batch size：
+
+```bash
+python -m src.birdclef2026.train_sed_baseline \
+  --data-root /workspace/BirdCLEF/data \
+  --output-dir /workspace/BirdCLEF/outputs/sed_baseline_b0 \
+  --backbone tf_efficientnet_b0.ns_jft_in1k \
+  --pretrained \
+  --device cuda \
+  --batch-size 16 \
+  --num-workers 4 \
+  --epochs 15
+```
+
+如果显存余量明显，再把 batch size 调到 32。训练输出包括：
+
+- `best.pt`：最佳验证 checkpoint；
+- `best_valid_predictions.npz`：验证预测；
+- `history.json`：每 epoch 的 loss/AUC；
+- `label_map.json`：类别顺序；
+- `run_config.json`：本次实验配置。
+
+当前 Windows 开发机的 CUDA 环境缺少 `nvrtc-builtins64_118.dll`，所以 smoke test 固定使用 CPU 验证代码逻辑；正式训练应在租用的 Linux CUDA 环境执行。
