@@ -406,3 +406,27 @@ Linux 服务器也可以直接使用启动脚本：
 chmod +x scripts/run_sed_baseline.sh
 bash scripts/run_sed_baseline.sh --pretrained --batch-size 16 --num-workers 4
 ```
+
+也可以直接运行固定 Backbone 的脚本：
+
+```bash
+bash scripts/run_sed_baseline_b0.sh
+bash scripts/run_sed_baseline_b3.sh
+bash scripts/run_sed_baseline_effv2s.sh
+bash scripts/run_sed_baseline_convnext_tiny.sh
+```
+
+默认输出目录分别为：
+
+```text
+outputs/sed_baseline_b0
+outputs/sed_baseline_b3
+outputs/sed_baseline_effv2s
+outputs/sed_baseline_convnext_tiny
+```
+
+如果需要覆盖默认参数，可以使用环境变量，例如：
+
+```bash
+BATCH_SIZE=16 EPOCHS=10 bash scripts/run_sed_baseline_effv2s.sh
+```
