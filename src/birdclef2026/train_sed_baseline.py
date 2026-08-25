@@ -16,7 +16,7 @@ from .data import FocalAudioDataset, build_label_mapping, make_focal_split
 from .losses import SoftTargetCrossEntropy, waveform_mixup
 from .metrics import macro_roc_auc
 from .model import SEDModel
-from .utils import AverageMeter, save_json, seed_everything
+from .utils import AverageMeter, save_json, seed_everything, stage_runtime_files
 
 
 def parse_args() -> argparse.Namespace:
@@ -120,6 +120,8 @@ def main() -> None:
     data_root = args.data_root
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
+    runtime_manifest = stage_runtime_files(output_dir)
+    print(f"staged runtime files: {len(runtime_manifest['files'])}")
     save_json(output_dir / "run_config.json", vars(args))
 
     train_csv = data_root / "train.csv"

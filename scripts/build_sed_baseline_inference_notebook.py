@@ -41,10 +41,8 @@ cells = [
 - Rank Blending；
 - 冠军方案的复杂后处理。
 
-使用前需要把以下两个目录作为 Kaggle Dataset 挂载：
-
-1. BirdCLEF2026 competition data；
-2. 本项目代码和 `best.pt` checkpoint。
+使用前需要把训练输出目录 `sed_baseline_b0` 整体上传为一个 Kaggle Dataset，
+其中应同时包含 `best.pt`、`src/` 和 `scripts/`。
 """
     ),
     code(
@@ -56,11 +54,10 @@ import pandas as pd
 # Kaggle competition input
 DATA_ROOT = Path('/kaggle/input/competitions/birdclef-2026')
 
-# 修改为你上传的 checkpoint Dataset 路径
-CHECKPOINT = Path('/kaggle/input/birdclef2026-sed-baseline-b0/best.pt')
-
-# 修改为你上传的项目代码 Dataset 路径
-CODE_ROOT = Path('/kaggle/input/birdclef2026-sed-code')
+# 训练输出目录整体上传后的 Kaggle Dataset 路径
+PACKAGE_ROOT = Path('/kaggle/input/birdclef2026-sed-baseline-b0')
+CHECKPOINT = PACKAGE_ROOT / 'best.pt'
+CODE_ROOT = PACKAGE_ROOT
 INFER_SCRIPT = CODE_ROOT / 'scripts' / 'infer_sed_baseline.py'
 
 SAMPLE_SUBMISSION = DATA_ROOT / 'sample_submission.csv'
