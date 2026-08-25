@@ -399,3 +399,10 @@ python -m src.birdclef2026.train_sed_baseline \
 - `run_config.json`：本次实验配置。
 
 当前 Windows 开发机的 CUDA 环境缺少 `nvrtc-builtins64_118.dll`，所以 smoke test 固定使用 CPU 验证代码逻辑；正式训练应在租用的 Linux CUDA 环境执行。
+
+Linux 服务器也可以直接使用启动脚本：
+
+```bash
+chmod +x scripts/run_sed_baseline.sh
+bash scripts/run_sed_baseline.sh --pretrained --batch-size 16 --num-workers 4
+```
