@@ -1,0 +1,4 @@
+# 建议在独立的 birdclef-perch 环境安装，避免 TensorFlow 与 PyTorch 互相影响。
+tensorflow==2.15.1
+tensorflow-hub==0.16.1
+kagglehub==0.3.12
