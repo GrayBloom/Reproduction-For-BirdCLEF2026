@@ -1,0 +1,54 @@
+# BirdCLEF2026 SED Baseline Validation Summary
+
+记录日期：2026-08-25
+
+## 当前验证设置
+
+- 数据：focal audio
+- 划分：按 `primary_label` 分层的 90/10 holdout
+- 随机种子：2026
+- 类别数：234
+- 指标：Macro ROC-AUC
+- 输入：5 秒 Log-Mel
+- 训练轮数：15 epochs
+
+## 结果
+
+| 模型 | Backbone | ImageNet pretrained | Batch size | 最佳 epoch | 最佳验证 Macro ROC-AUC | 最后 epoch Macro ROC-AUC | LB | PB |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| B0 | `tf_efficientnet_b0.ns_jft_in1k` | 否 | 16 | 未保留 | 0.925109 | 未保留 | **0.71450** | **0.73099** |
+| B3 | `tf_efficientnet_b3.ns_jft_in1k` | 是 | 16 | 14 | 0.928051 | 0.927542 | **0.75029** | **0.73937** |
+| EfficientNetV2-S | `tf_efficientnetv2_s.in21k_ft_in1k` | 是 | 8 | 15 | 0.939134 | 0.939134 | **0.77876** | **0.77178** |
+| ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
+
+## 注意事项
+
+1. B0 的结果来自之前已生成的 run report；当前本地 `outputs/sed_baseline_b0` 目录已经不在 `outputs` 根目录中，因此最佳 epoch 和 loss 暂时无法重新读取。
+2. B0 使用了 `pretrained=false`，其他三个模型使用了 ImageNet pretrained，因此当前分数不是完全公平的 Backbone 对比。
+3. 如果要进行公平比较，应重新运行 B0：
+
+```bash
+bash scripts/run_sed_baseline_b0.sh
+```
+
+## 当前排序
+
+```text
+EfficientNetV2-S  0.939134
+EfficientNet-B3   0.928051
+EfficientNet-B0   0.925109  # 但没有使用 pretrained
+ConvNeXt-Tiny     0.834582
+```
+
+## 线上评测记录
+
+当前线上结果：
+
+```text
+B0：LB 0.71450，PB 0.73099
+B3：LB 0.75029，PB 0.73937
+EfficientNetV2-S：LB 0.77876，PB 0.77178
+ConvNeXt-Tiny：LB 0.63196，PB 0.62828
+```
+
+本地 Macro ROC-AUC 与 Kaggle LB/PB 使用的评测数据和推理流程不同，因此不能直接比较数值大小。当前可以比较的是模型之间的相对趋势：B3 的线上结果优于 B0，且 B3 的 PB 相比 LB 下降较小。
