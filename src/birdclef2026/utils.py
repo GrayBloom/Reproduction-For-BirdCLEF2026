@@ -11,6 +11,17 @@ import numpy as np
 import torch
 
 
+def to_json_safe(value: Any) -> Any:
+    """Convert common argparse/config values into portable checkpoint metadata."""
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(key): to_json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [to_json_safe(item) for item in value]
+    return value
+
+
 def seed_everything(seed: int) -> None:
     """Make data splits and training as reproducible as practical."""
     os.environ["PYTHONHASH_SEED"] = str(seed)
@@ -25,7 +36,7 @@ def seed_everything(seed: int) -> None:
 def save_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, default=str),
+        json.dumps(to_json_safe(payload), ensure_ascii=False, indent=2, default=str),
         encoding="utf-8",
     )
 
@@ -60,7 +71,7 @@ def stage_runtime_files(output_dir: Path) -> dict[str, Any]:
         copied_files.extend(
             str(path.relative_to(output_dir)).replace("\\", "/")
             for path in destination_dir.rglob("*")
-            if path.is_file()
+            if path.is_file() and path.suffix == ".py"
         )
 
     for filename in (
@@ -68,6 +79,7 @@ def stage_runtime_files(output_dir: Path) -> dict[str, Any]:
         "requirements-perch.txt",
         "requirements-audioprotopnet.txt",
         "requirements-inference.txt",
+        "birdclef2026-sed-baseline-b0-inference.ipynb",
     ):
         source_file = project_root / filename
         if source_file.exists():

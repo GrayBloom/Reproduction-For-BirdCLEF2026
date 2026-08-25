@@ -74,6 +74,23 @@ assert INFER_SCRIPT.exists(), f'Missing inference script: {INFER_SCRIPT}'
 assert SAMPLE_SUBMISSION.exists(), f'Missing sample submission: {SAMPLE_SUBMISSION}'
 """
     ),
+    code(
+        """import importlib.util
+
+missing_packages = [
+    name for name in ('timm', 'soundfile')
+    if importlib.util.find_spec(name) is None
+]
+if missing_packages:
+    print('Installing missing packages:', missing_packages)
+    subprocess.run(
+        [sys.executable, '-m', 'pip', 'install', '-q', 'timm==1.0.19', 'soundfile==0.12.1'],
+        check=True,
+    )
+else:
+    print('Runtime packages already available')
+"""
+    ),
     markdown(
         """## 运行单模型推理
 

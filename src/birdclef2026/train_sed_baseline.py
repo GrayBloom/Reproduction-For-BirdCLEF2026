@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -14,9 +15,10 @@ from tqdm.auto import tqdm
 from .config import AudioConfig, BaselineConfig
 from .data import FocalAudioDataset, build_label_mapping, make_focal_split
 from .losses import SoftTargetCrossEntropy, waveform_mixup
+from .logging_utils import RunLogger, environment_info, parameter_counts, write_run_reports
 from .metrics import macro_roc_auc
 from .model import SEDModel
-from .utils import AverageMeter, save_json, seed_everything, stage_runtime_files
+from .utils import AverageMeter, save_json, seed_everything, stage_runtime_files, to_json_safe
 
 
 def parse_args() -> argparse.Namespace:
@@ -120,6 +122,8 @@ def main() -> None:
     data_root = args.data_root
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
+    run_started_at = datetime.now(timezone.utc).isoformat()
+    run_logger = RunLogger(output_dir)
     runtime_manifest = stage_runtime_files(output_dir)
     print(f"staged runtime files: {len(runtime_manifest['files'])}")
     save_json(output_dir / "run_config.json", vars(args))
@@ -131,6 +135,8 @@ def main() -> None:
     metadata = pd.read_csv(train_csv, dtype=str)
     if args.limit_samples > 0:
         metadata = metadata.head(args.limit_samples).copy()
+
+    primary_counts = metadata["primary_label"].astype(str).value_counts()
 
     label_to_index, index_to_label = build_label_mapping(taxonomy_csv, train_csv)
     train_metadata, valid_metadata = make_focal_split(
@@ -190,6 +196,14 @@ def main() -> None:
         train_pooling="mean",
         eval_pooling="attention",
     ).to(device)
+    parameter_summary = parameter_counts(model)
+    run_logger.log(
+        "run_started",
+        output_dir=str(output_dir),
+        args=vars(args),
+        environment=environment_info(device),
+        parameter_counts=parameter_summary,
+    )
     criterion = SoftTargetCrossEntropy(
         normalize_targets=not args.no_normalize_targets,
     )
@@ -205,6 +219,7 @@ def main() -> None:
     scaler = torch.cuda.amp.GradScaler(enabled=use_amp)
 
     best_auc = -float("inf")
+    checkpoint_args = to_json_safe(vars(args))
     history: list[dict[str, float]] = []
     for epoch in range(1, args.epochs + 1):
         started = time.time()
@@ -238,6 +253,11 @@ def main() -> None:
         history.append(row)
         print(json.dumps(row, ensure_ascii=False))
 
+        run_logger.log(
+            "epoch_end",
+            **row,
+            is_best=bool(valid_auc > best_auc),
+        )
         if valid_auc > best_auc:
             best_auc = valid_auc
             torch.save(
@@ -245,7 +265,7 @@ def main() -> None:
                     "model_state": model.state_dict(),
                     "label_to_index": label_to_index,
                     "index_to_label": index_to_label,
-                    "args": vars(args),
+                    "args": checkpoint_args,
                     "best_valid_macro_auc": best_auc,
                 },
                 output_dir / "best.pt",
@@ -258,6 +278,103 @@ def main() -> None:
             )
 
     save_json(output_dir / "history.json", {"history": history, "best_valid_macro_auc": best_auc})
+    best_epoch = None
+    if history:
+        best_epoch = int(max(history, key=lambda item: item["valid_macro_auc"])["epoch"])
+    report = {
+        "setup": {
+            "run_started_utc": run_started_at,
+            "run_finished_utc": datetime.now(timezone.utc).isoformat(),
+            "command_args": vars(args),
+            "environment": environment_info(device),
+            "seed": args.seed,
+            "device": str(device),
+        },
+        "data_split": {
+            "data_root": str(data_root),
+            "train_csv": str(train_csv),
+            "taxonomy_csv": str(taxonomy_csv),
+            "audio_root": str(audio_root),
+            "total_rows": int(len(metadata)),
+            "train_rows": int(len(train_metadata)),
+            "valid_rows": int(len(valid_metadata)),
+            "num_classes": int(len(index_to_label)),
+            "method": "primary_label_stratified_holdout",
+            "val_fraction": args.val_fraction,
+            "seed": args.seed,
+            "singleton_primary_classes_kept_in_train": int((primary_counts == 1).sum()),
+            "class_count_min": int(primary_counts.min()),
+            "class_count_median": float(primary_counts.median()),
+            "class_count_max": int(primary_counts.max()),
+        },
+        "model": {
+            "class": "SEDModel",
+            "backbone": args.backbone,
+            "pretrained": args.pretrained,
+            "drop_path_rate": args.drop_path_rate,
+            "train_pooling": "mean",
+            "eval_pooling": "attention",
+            "parameters": parameter_summary,
+            "audio_frontend": {
+                "sample_rate": audio_config.sample_rate,
+                "clip_seconds": audio_config.clip_seconds,
+                "n_fft": audio_config.n_fft,
+                "hop_length": audio_config.hop_length,
+                "n_mels": audio_config.n_mels,
+                "f_min": audio_config.f_min,
+                "f_max": audio_config.f_max,
+            },
+        },
+        "loss": {
+            "name": "SoftTargetCrossEntropy",
+            "normalize_targets": not args.no_normalize_targets,
+            "target_type": "multi-label soft target",
+        },
+        "augmentation": {
+            "waveform_mixup_probability": args.mixup_probability,
+            "waveform_mixup_lambda": args.mixup_lambda,
+            "audio_normalization": "absmax",
+            "train_crop": "random crop or random padding to 5 seconds",
+            "valid_crop": "center crop or center padding to 5 seconds",
+            "amp": use_amp,
+        },
+        "prior_features": {
+            "status": "not_used",
+            "perch_v2": False,
+            "lss_injection": False,
+            "uss_pseudo_labels": False,
+            "specialist_models": False,
+        },
+        "per_fold_training": [
+            {
+                "fold": "single_stratified_holdout",
+                "status": "completed",
+                "best_epoch": best_epoch,
+                "best_valid_macro_auc": best_auc,
+                "history": history,
+            }
+        ],
+        "per_fold_validation": [
+            {
+                "fold": "single_stratified_holdout",
+                "status": "completed",
+                "metric": "macro_roc_auc",
+                "best_valid_macro_auc": best_auc,
+                "prediction_artifact": "best_valid_predictions.npz",
+            }
+        ],
+        "oof_summary": {
+            "status": "not_generated",
+            "reason": "This baseline uses one holdout split, not K-fold OOF prediction.",
+        },
+        "test_inference_submission": {
+            "status": "not_run",
+            "submission_path": None,
+            "note": "Use scripts/infer_sed_baseline.py after mounting test_soundscapes in Kaggle.",
+        },
+    }
+    run_logger.log("run_finished", status="completed", best_valid_macro_auc=best_auc)
+    write_run_reports(output_dir, report)
     print(f"finished: best_valid_macro_auc={best_auc:.6f}, output_dir={output_dir}")
 
 
