@@ -18,6 +18,7 @@ BATCH_SIZE="${BATCH_SIZE:-32}"
 NUM_WORKERS="${NUM_WORKERS:-4}"
 LEARNING_RATE="${LEARNING_RATE:-5e-4}"
 DEVICE="${DEVICE:-cuda}"
+LIMIT_SAMPLES="${LIMIT_SAMPLES:-0}"
 PRETRAINED=1
 
 while [[ $# -gt 0 ]]; do
@@ -32,6 +33,7 @@ while [[ $# -gt 0 ]]; do
     --num-workers) NUM_WORKERS="$2"; shift 2 ;;
     --learning-rate) LEARNING_RATE="$2"; shift 2 ;;
     --device) DEVICE="$2"; shift 2 ;;
+    --limit-samples) LIMIT_SAMPLES="$2"; shift 2 ;;
     --no-pretrained) PRETRAINED=0; shift ;;
     --help|-h)
       cat <<'EOF'
@@ -49,6 +51,7 @@ Options:
   --num-workers N              DataLoader workers, default: 4.
   --learning-rate VALUE        Learning rate, default: 5e-4.
   --device {cuda,cpu}          Training device, default: cuda.
+  --limit-samples N            Train only N rows for a smoke test.
   --no-pretrained              Disable ImageNet initialization.
 
 Environment variables with the same names are also supported.
@@ -74,6 +77,9 @@ ARGS=(
 )
 if [[ "${PRETRAINED}" -eq 1 ]]; then
   ARGS+=(--pretrained)
+fi
+if [[ "${LIMIT_SAMPLES}" -gt 0 ]]; then
+  ARGS+=(--limit-samples "${LIMIT_SAMPLES}")
 fi
 
 cd "${ROOT_DIR}"

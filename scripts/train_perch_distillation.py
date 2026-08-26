@@ -40,6 +40,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val-fraction", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
+    parser.add_argument("--limit-samples", type=int, default=0)
     return parser.parse_args()
 
 
@@ -99,6 +100,8 @@ def main() -> None:
 
     data_root = args.data_root
     metadata = pd.read_csv(data_root / "train.csv", dtype=str)
+    if args.limit_samples > 0:
+        metadata = metadata.head(args.limit_samples).copy()
     label_to_index, index_to_label = build_label_mapping(
         data_root / "taxonomy.csv",
         data_root / "train.csv",

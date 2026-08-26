@@ -447,6 +447,18 @@ bash scripts/run_extract_perch_embeddings.sh \
   --batch-size 8
 ```
 
+检查 embedding cache：
+
+```bash
+bash scripts/run_inspect_perch_embedding_cache.sh
+```
+
+先执行小规模 GPU smoke：
+
+```bash
+bash scripts/run_perch_distillation_smoke.sh
+```
+
 正式 distillation 训练使用 GPU：
 
 ```bash
