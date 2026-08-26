@@ -17,3 +17,6 @@ soundfile==0.12.1
 timm==1.0.19
 onnxruntime>=1.18,<2.0
 kagglehub==0.3.12
+
+# 默认使用 CPU ONNX Runtime。若要用 GPU 提取 embedding，请先卸载 onnxruntime，
+# 然后按服务器 CUDA 版本安装兼容的 onnxruntime-gpu；不要同时安装两者。

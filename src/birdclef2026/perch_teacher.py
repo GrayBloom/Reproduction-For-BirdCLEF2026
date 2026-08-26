@@ -28,6 +28,22 @@ class PerchONNXTeacher:
         self.session = ort.InferenceSession(str(model_path), providers=providers)
         self.input_meta = self.session.get_inputs()[0]
         self.output_metas = self.session.get_outputs()
+        self.active_providers = self.session.get_providers()
+        if provider == "CUDAExecutionProvider" and provider not in self.active_providers:
+            raise RuntimeError(
+                "CUDAExecutionProvider was requested but is unavailable. "
+                f"Active providers: {self.active_providers}. "
+                "Install a CUDA-compatible onnxruntime-gpu package."
+            )
+        exact_embedding = [
+            meta.name for meta in self.output_metas if meta.name.lower() == "embedding"
+        ]
+        embedding_like = [
+            meta.name
+            for meta in self.output_metas
+            if "embedding" in meta.name.lower() and "spatial" not in meta.name.lower()
+        ]
+        self.embedding_output_name = (exact_embedding or embedding_like or [None])[0]
 
     @property
     def input_name(self) -> str:
@@ -66,5 +82,15 @@ class PerchONNXTeacher:
 
     def encode(self, waveforms: torch.Tensor) -> np.ndarray:
         audio = self._prepare_audio(waveforms)
+        if self.embedding_output_name is not None:
+            output = self.session.run(
+                [self.embedding_output_name],
+                {self.input_name: audio},
+            )[0]
+            array = np.asarray(output)
+            while array.ndim > 2:
+                array = array.mean(axis=1)
+            if array.ndim == 2 and array.shape[0] == audio.shape[0]:
+                return array.astype(np.float32)
         outputs = self.session.run(None, {self.input_name: audio})
         return self._select_embedding(outputs, batch_size=audio.shape[0])

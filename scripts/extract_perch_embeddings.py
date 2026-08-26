@@ -66,6 +66,8 @@ def main() -> None:
         pin_memory=False,
     )
     teacher = PerchONNXTeacher(args.perch_onnx, provider=args.provider)
+    print(f"ONNX Runtime active providers: {teacher.active_providers}")
+    print(f"Perch embedding output: {teacher.embedding_output_name}")
 
     embeddings: list[np.ndarray] = []
     filenames: list[str] = []
