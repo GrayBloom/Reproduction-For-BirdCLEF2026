@@ -469,3 +469,17 @@ bash scripts/run_perch_distillation.sh \
 ```
 
 这里的 `--device cuda` 只用于训练阶段。Kaggle 提交 notebook 仍然固定使用 CPU，并不会调用这个训练脚本。
+
+## 13. Perch 后的 234 类分类微调
+
+Distillation 完成后，`best_distill.pt` 只包含对齐后的 Student 表征，不能直接提交。使用下面脚本加载 Student Backbone、重建 SED 分类头，并用 focal audio 监督微调：
+
+```bash
+bash scripts/run_perch_finetune.sh \
+  --distill-checkpoint /workspace/BirdCLEF/outputs/effv2s_perch_distill/best_distill.pt \
+  --device cuda \
+  --epochs 12 \
+  --batch-size 16
+```
+
+输出的 `outputs/effv2s_perch_finetune/best.pt` 与 baseline checkpoint 结构一致，可以复用单模型 Kaggle 推理脚本。
