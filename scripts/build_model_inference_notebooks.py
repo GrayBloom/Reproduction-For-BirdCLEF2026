@@ -25,6 +25,12 @@ MODEL_SPECS = [
         "backbone": "convnext_tiny.in12k_ft_in1k",
         "batch_size": 8,
     },
+    {
+        "key": "effv2s_perch_finetune",
+        "display": "EfficientNetV2-S Perch-Distilled Fine-tune",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
 ]
 
 
@@ -176,6 +182,7 @@ Kaggle 当前非正式提交阶段通常没有真正的测试音频，因此推�
     '--train-dir', str(TRAIN_DIR),
     '--smoke-n', str(SMOKE_N),
     '--checkpoint', str(CHECKPOINT),
+    '--backbone', '{backbone}',
     '--sample-submission', str(SAMPLE_SUBMISSION),
     '--output', str(OUTPUT),
     '--device', 'cpu',
@@ -242,4 +249,8 @@ else:
 
 
 for model_spec in MODEL_SPECS:
+    model_dir = ROOT / "outputs" / model_spec["key"]
+    if not model_dir.exists():
+        print(f"skip missing output directory: {model_dir}")
+        continue
     print(build_notebook(model_spec))
