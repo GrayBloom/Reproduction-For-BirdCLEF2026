@@ -430,3 +430,56 @@ outputs/sed_baseline_convnext_tiny
 ```bash
 BATCH_SIZE=16 EPOCHS=10 bash scripts/run_sed_baseline_effv2s.sh
 ```
+
+## 12. Perch distillation 启动脚本
+
+先安装 Perch 相关依赖，并准备 Perch v2 ONNX 文件：
+
+```bash
+pip install -r requirements-perch-distill.txt
+```
+
+提取 focal audio 的 Perch embedding：
+
+```bash
+bash scripts/run_extract_perch_embeddings.sh \
+  --perch-onnx /workspace/BirdCLEF/models/perch_v2.onnx \
+  --batch-size 8
+```
+
+检查 embedding cache：
+
+```bash
+bash scripts/run_inspect_perch_embedding_cache.sh
+```
+
+先执行小规模 GPU smoke：
+
+```bash
+bash scripts/run_perch_distillation_smoke.sh
+```
+
+正式 distillation 训练使用 GPU：
+
+```bash
+bash scripts/run_perch_distillation.sh \
+  --teacher-embeddings /workspace/BirdCLEF/cache/perch_focal_embeddings.npz \
+  --device cuda \
+  --batch-size 32
+```
+
+这里的 `--device cuda` 只用于训练阶段。Kaggle 提交 notebook 仍然固定使用 CPU，并不会调用这个训练脚本。
+
+## 13. Perch 后的 234 类分类微调
+
+Distillation 完成后，`best_distill.pt` 只包含对齐后的 Student 表征，不能直接提交。使用下面脚本加载 Student Backbone、重建 SED 分类头，并用 focal audio 监督微调：
+
+```bash
+bash scripts/run_perch_finetune.sh \
+  --distill-checkpoint /workspace/BirdCLEF/outputs/effv2s_perch_distill/best_distill.pt \
+  --device cuda \
+  --epochs 12 \
+  --batch-size 16
+```
+
+输出的 `outputs/effv2s_perch_finetune/best.pt` 与 baseline checkpoint 结构一致，可以复用单模型 Kaggle 推理脚本。
