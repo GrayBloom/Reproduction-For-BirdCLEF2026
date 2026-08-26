@@ -430,3 +430,42 @@ outputs/sed_baseline_convnext_tiny
 ```bash
 BATCH_SIZE=16 EPOCHS=10 bash scripts/run_sed_baseline_effv2s.sh
 ```
+
+## 12. Perch distillation 启动脚本
+
+先安装 Perch 相关依赖，并准备 Perch v2 ONNX 文件：
+
+```bash
+pip install -r requirements-perch-distill.txt
+```
+
+提取 focal audio 的 Perch embedding：
+
+```bash
+bash scripts/run_extract_perch_embeddings.sh \
+  --perch-onnx /workspace/BirdCLEF/models/perch_v2.onnx \
+  --batch-size 8
+```
+
+检查 embedding cache：
+
+```bash
+bash scripts/run_inspect_perch_embedding_cache.sh
+```
+
+先执行小规模 GPU smoke：
+
+```bash
+bash scripts/run_perch_distillation_smoke.sh
+```
+
+正式 distillation 训练使用 GPU：
+
+```bash
+bash scripts/run_perch_distillation.sh \
+  --teacher-embeddings /workspace/BirdCLEF/cache/perch_focal_embeddings.npz \
+  --device cuda \
+  --batch-size 32
+```
+
+这里的 `--device cuda` 只用于训练阶段。Kaggle 提交 notebook 仍然固定使用 CPU，并不会调用这个训练脚本。

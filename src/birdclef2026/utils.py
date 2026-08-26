@@ -79,6 +79,7 @@ def stage_runtime_files(output_dir: Path) -> dict[str, Any]:
         "requirements-perch.txt",
         "requirements-audioprotopnet.txt",
         "requirements-inference.txt",
+        "requirements-perch-distill.txt",
         "birdclef2026-sed-baseline-b0-inference.ipynb",
     ):
         source_file = project_root / filename
