@@ -436,7 +436,7 @@ BATCH_SIZE=16 EPOCHS=10 bash scripts/run_sed_baseline_effv2s.sh
 先安装 Perch 相关依赖，并准备 Perch v2 ONNX 文件：
 
 ```bash
-pip install -r requirements-perch.txt
+pip install -r requirements-perch-distill.txt
 ```
 
 提取 focal audio 的 Perch embedding：

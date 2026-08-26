@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +10,10 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.birdclef2026.config import AudioConfig
 from src.birdclef2026.data import FocalAudioDataset, build_label_mapping
@@ -28,6 +34,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    missing = [
+        name for name in ("torch", "torchaudio", "pandas", "soundfile")
+        if importlib.util.find_spec(name) is None
+    ]
+    if missing:
+        raise ModuleNotFoundError(
+            f"Missing packages: {missing}. Install requirements-perch-distill.txt first."
+        )
     data_root = args.data_root
     metadata = pd.read_csv(data_root / "train.csv", dtype=str)
     if args.limit_samples > 0:

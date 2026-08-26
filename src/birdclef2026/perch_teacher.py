@@ -19,7 +19,7 @@ class PerchONNXTeacher:
             import onnxruntime as ort
         except ImportError as error:  # pragma: no cover
             raise ImportError(
-                "Install requirements-perch.txt before extracting Perch embeddings."
+                "Install requirements-perch-distill.txt before extracting Perch embeddings."
             ) from error
 
         providers = [provider]

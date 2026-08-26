@@ -1,5 +1,19 @@
-# 建议在独立的 birdclef-perch 环境安装，避免 TensorFlow 与 PyTorch 互相影响。
-tensorflow==2.15.1
-tensorflow-hub==0.16.1
-kagglehub==0.3.12
+# Complete environment for Perch ONNX embedding extraction and Student distillation.
+--extra-index-url https://download.pytorch.org/whl/cu118
+
+torch==2.1.0+cu118
+torchvision==0.16.0+cu118
+torchaudio==2.1.0+cu118
+
+numpy==1.26.4
+pandas==2.2.3
+scipy==1.14.1
+scikit-learn==1.5.2
+tqdm==4.67.1
+rich==13.9.4
+PyYAML==6.0.2
+soundfile==0.12.1
+
+timm==1.0.19
 onnxruntime>=1.18,<2.0
+kagglehub==0.3.12
