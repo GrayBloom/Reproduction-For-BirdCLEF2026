@@ -2,3 +2,4 @@
 tensorflow==2.15.1
 tensorflow-hub==0.16.1
 kagglehub==0.3.12
+onnxruntime>=1.18,<2.0

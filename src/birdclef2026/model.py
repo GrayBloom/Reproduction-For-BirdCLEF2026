@@ -84,6 +84,7 @@ class SEDModel(nn.Module):
         attention = torch.softmax(attention_logits, dim=1)
         attention_clip_logits = (frame_logits * attention).sum(dim=1)
         mean_clip_logits = frame_logits.mean(dim=1)
+        embedding = features.mean(dim=-1)
 
         pooling = self.train_pooling if self.training else self.eval_pooling
         if pooling == "mean":
@@ -99,4 +100,5 @@ class SEDModel(nn.Module):
             "attention_clip_logits": attention_clip_logits,
             "frame_logits": frame_logits,
             "attention_logits": attention_logits,
+            "embedding": embedding,
         }

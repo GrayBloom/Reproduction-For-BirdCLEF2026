@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 
@@ -37,3 +38,13 @@ def waveform_mixup(
     mixed_waveforms = lam * waveforms + (1.0 - lam) * waveforms[permutation]
     mixed_targets = lam * targets + (1.0 - lam) * targets[permutation]
     return mixed_waveforms.clamp(-1.0, 1.0), mixed_targets
+
+
+def cosine_distillation_loss(
+    student_embedding: torch.Tensor,
+    teacher_embedding: torch.Tensor,
+) -> torch.Tensor:
+    """Cosine loss used to align Student and Perch Teacher embeddings."""
+    student_embedding = F.normalize(student_embedding, dim=-1)
+    teacher_embedding = F.normalize(teacher_embedding.detach(), dim=-1)
+    return 1.0 - F.cosine_similarity(student_embedding, teacher_embedding, dim=-1).mean()
