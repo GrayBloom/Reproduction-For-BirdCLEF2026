@@ -19,6 +19,7 @@
 | B0 | `tf_efficientnet_b0.ns_jft_in1k` | 否 | 16 | 未保留 | 0.925109 | 未保留 | **0.71450** | **0.73099** |
 | B3 | `tf_efficientnet_b3.ns_jft_in1k` | 是 | 16 | 14 | 0.928051 | 0.927542 | **0.75029** | **0.73937** |
 | EfficientNetV2-S | `tf_efficientnetv2_s.in21k_ft_in1k` | 是 | 8 | 15 | 0.939134 | 0.939134 | **0.77876** | **0.77178** |
+| EfficientNetV2-S + Perch distill → fine-tune | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 12 | **0.948410** | 0.946069 | **0.79002** | **0.77723** |
 | ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
 
 ## 注意事项
@@ -35,6 +36,7 @@ bash scripts/run_sed_baseline_b0.sh
 
 ```text
 EfficientNetV2-S  0.939134
+EfficientNetV2-S + Perch distill → fine-tune  0.948410
 EfficientNet-B3   0.928051
 EfficientNet-B0   0.925109  # 但没有使用 pretrained
 ConvNeXt-Tiny     0.834582
@@ -48,7 +50,26 @@ ConvNeXt-Tiny     0.834582
 B0：LB 0.71450，PB 0.73099
 B3：LB 0.75029，PB 0.73937
 EfficientNetV2-S：LB 0.77876，PB 0.77178
+EfficientNetV2-S + Perch distill → fine-tune：LB 0.79002，PB 0.77723
 ConvNeXt-Tiny：LB 0.63196，PB 0.62828
 ```
 
 本地 Macro ROC-AUC 与 Kaggle LB/PB 使用的评测数据和推理流程不同，因此不能直接比较数值大小。当前可以比较的是模型之间的相对趋势：B3 的线上结果优于 B0，且 B3 的 PB 相比 LB 下降较小。
+
+## Perch distillation 阶段结论
+
+与普通 EfficientNetV2-S baseline 相比：
+
+```text
+本地最佳验证 AUC：0.939134 → 0.948410（+0.009276）
+LB：0.77876 → 0.79002（+0.01126）
+PB：0.77178 → 0.77723（+0.00545）
+```
+
+最佳 checkpoint 来自第 12 epoch，对应：
+
+```text
+train loss：1.643031
+valid loss：2.242918
+valid Macro ROC-AUC：0.948410
+```
