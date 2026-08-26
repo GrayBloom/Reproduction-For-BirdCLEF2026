@@ -42,6 +42,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--train-dir", default="train_soundscapes")
     parser.add_argument("--smoke-n", type=int, default=3)
     parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--backbone", default=None)
     parser.add_argument("--sample-submission", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("submission.csv"))
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
@@ -162,9 +163,11 @@ def main() -> None:
     checkpoint_args = checkpoint.get("args", {})
     label_to_index = {str(k): int(v) for k, v in checkpoint["label_to_index"].items()}
     num_classes = len(label_to_index)
-    backbone = checkpoint_args.get(
-        "backbone",
-        "tf_efficientnet_b0.ns_jft_in1k",
+    backbone = (
+        args.backbone
+        or checkpoint_args.get("resolved_backbone")
+        or checkpoint_args.get("backbone")
+        or "tf_efficientnet_b0.ns_jft_in1k"
     )
 
     model = SEDModel(

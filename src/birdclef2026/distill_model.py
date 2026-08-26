@@ -39,3 +39,39 @@ class DistillableSEDModel(nn.Module):
         outputs = self.student(waveform)
         outputs["student_embedding"] = self.projection(outputs["embedding"])
         return outputs
+
+
+def load_distilled_student_into_sed(
+    model: SEDModel,
+    checkpoint_path: str,
+) -> dict[str, object]:
+    """Initialize an SED classifier from a Perch-distilled Student checkpoint.
+
+    Only the frontend, backbone and feature normalization are transferred.
+    The projection head is Perch-specific and the two SED classification heads
+    must begin fresh for the 234-class supervised fine-tuning phase.
+    """
+    try:
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    except TypeError:
+        checkpoint = torch.load(checkpoint_path, map_location="cpu")
+
+    source_state = checkpoint["model_state"]
+    transferable_prefixes = ("frontend.", "backbone.", "feature_norm.")
+    transfer_state = {
+        key.removeprefix("student."): value
+        for key, value in source_state.items()
+        if key.startswith("student.")
+        and key.removeprefix("student.").startswith(transferable_prefixes)
+    }
+    if not transfer_state:
+        raise ValueError("No Student backbone weights found in distillation checkpoint")
+
+    incompatible = model.load_state_dict(transfer_state, strict=False)
+    return {
+        "checkpoint_args": checkpoint.get("args", {}),
+        "loaded_keys": sorted(transfer_state),
+        "missing_keys": incompatible.missing_keys,
+        "unexpected_keys": incompatible.unexpected_keys,
+        "best_valid_distill_loss": checkpoint.get("best_valid_distill_loss"),
+    }
