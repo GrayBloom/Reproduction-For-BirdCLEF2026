@@ -511,3 +511,23 @@ LSS label sum cap = 0.5
 clean LSS per batch = 0
 USS pseudo labels = disabled
 ```
+
+## 15. E2b LSS injection + clean LSS
+
+E2b 与 E2a 从相同的 Perch fine-tune checkpoint 开始，只增加每个 batch 2 个不混合的 clean LSS 窗口：
+
+```bash
+bash scripts/run_lss_injection_e2b_smoke.sh
+```
+
+GPU 完整训练：
+
+```bash
+bash scripts/run_lss_injection_e2b.sh
+```
+
+默认输出目录：
+
+```text
+outputs/effv2s_lss_e2b
+```

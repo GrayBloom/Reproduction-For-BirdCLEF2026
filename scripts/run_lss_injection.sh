@@ -18,6 +18,7 @@ LEARNING_RATE="${LEARNING_RATE:-1e-4}"
 LSS_RATIO="${LSS_RATIO:-0.25}"
 LSS_MIX_LAMBDA="${LSS_MIX_LAMBDA:-0.5}"
 LSS_LABEL_SUM="${LSS_LABEL_SUM:-0.5}"
+CLEAN_LSS_PER_BATCH="${CLEAN_LSS_PER_BATCH:-0}"
 FOCAL_MIXUP_PROBABILITY="${FOCAL_MIXUP_PROBABILITY:-0.5}"
 DEVICE="${DEVICE:-cuda}"
 LIMIT_SAMPLES="${LIMIT_SAMPLES:-0}"
@@ -35,6 +36,7 @@ while [[ $# -gt 0 ]]; do
     --lss-ratio) LSS_RATIO="$2"; shift 2 ;;
     --lss-mix-lambda) LSS_MIX_LAMBDA="$2"; shift 2 ;;
     --lss-label-sum) LSS_LABEL_SUM="$2"; shift 2 ;;
+    --clean-lss-per-batch) CLEAN_LSS_PER_BATCH="$2"; shift 2 ;;
     --focal-mixup-probability) FOCAL_MIXUP_PROBABILITY="$2"; shift 2 ;;
     --device) DEVICE="$2"; shift 2 ;;
     --limit-samples) LIMIT_SAMPLES="$2"; shift 2 ;;
@@ -56,6 +58,7 @@ Options:
   --lss-ratio VALUE           Focal samples injected with LSS, default: 0.25.
   --lss-mix-lambda VALUE      Waveform focal weight, default: 0.5.
   --lss-label-sum VALUE       Capped LSS label mass, default: 0.5.
+  --clean-lss-per-batch N     Append N clean LSS windows, default: 0.
   --focal-mixup-probability VALUE  Existing focal MixUp probability, default: 0.5.
   --limit-samples N           Focal smoke-test limit.
   --lss-limit N               LSS smoke-test limit.
@@ -78,6 +81,7 @@ ARGS=(
   --lss-ratio "${LSS_RATIO}"
   --lss-mix-lambda "${LSS_MIX_LAMBDA}"
   --lss-label-sum "${LSS_LABEL_SUM}"
+  --clean-lss-per-batch "${CLEAN_LSS_PER_BATCH}"
   --focal-mixup-probability "${FOCAL_MIXUP_PROBABILITY}"
   --device "${DEVICE}"
 )
@@ -90,7 +94,7 @@ fi
 
 cd "${ROOT_DIR}"
 echo "Fine-tune checkpoint: ${FINETUNE_CHECKPOINT}"
-echo "LSS ratio: ${LSS_RATIO}; label sum: ${LSS_LABEL_SUM}; mix lambda: ${LSS_MIX_LAMBDA}"
+echo "LSS ratio: ${LSS_RATIO}; label sum: ${LSS_LABEL_SUM}; mix lambda: ${LSS_MIX_LAMBDA}; clean LSS: ${CLEAN_LSS_PER_BATCH}"
 echo "Output dir: ${OUTPUT_DIR}"
 echo "Device: ${DEVICE}"
 "${PYTHON_BIN}" "${ARGS[@]}"

@@ -54,6 +54,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lss-ratio", type=float, default=0.25)
     parser.add_argument("--lss-mix-lambda", type=float, default=0.5)
     parser.add_argument("--lss-label-sum", type=float, default=0.5)
+    parser.add_argument("--clean-lss-per-batch", type=int, default=0)
     parser.add_argument("--focal-mixup-probability", type=float, default=0.5)
     parser.add_argument("--focal-mixup-lambda", type=float, default=0.5)
     parser.add_argument("--drop-path-rate", type=float, default=0.0)
@@ -76,6 +77,8 @@ def train_epoch(model, focal_loader, lss_cycle, optimizer, criterion, scaler, de
     losses: list[float] = []
     injected_total = 0
     seen_total = 0
+    clean_total = 0
+    batches = 0
     for focal_x, focal_y, _ in tqdm(focal_loader, desc="LSS train", leave=False):
         focal_x = focal_x.to(device, non_blocking=True)
         focal_y = focal_y.to(device, non_blocking=True)
@@ -100,6 +103,16 @@ def train_epoch(model, focal_loader, lss_cycle, optimizer, criterion, scaler, de
                 lam=args.focal_mixup_lambda,
             )
 
+        clean_count = min(args.clean_lss_per_batch, len(lss_x) - injected)
+        if clean_count > 0:
+            clean_x = lss_x[injected : injected + clean_count]
+            clean_y = normalize_label_sum(
+                lss_y[injected : injected + clean_count],
+                target_sum=args.lss_label_sum,
+            )
+            mixed_x = torch.cat([mixed_x, clean_x], dim=0)
+            mixed_y = torch.cat([mixed_y, clean_y], dim=0)
+
         optimizer.zero_grad(set_to_none=True)
         with autocast_context(device, use_amp):
             logits = model(mixed_x)["clip_logits"]
@@ -113,7 +126,13 @@ def train_epoch(model, focal_loader, lss_cycle, optimizer, criterion, scaler, de
         losses.append(float(loss.item()))
         injected_total += injected
         seen_total += focal_x.shape[0]
-    return float(np.mean(losses)), injected_total / max(seen_total, 1)
+        clean_total += clean_count
+        batches += 1
+    return (
+        float(np.mean(losses)),
+        injected_total / max(seen_total, 1),
+        clean_total / max(batches, 1),
+    )
 
 
 @torch.no_grad()
@@ -146,6 +165,8 @@ def main() -> None:
     args = parse_args()
     if not 0.0 <= args.lss_ratio <= 1.0:
         raise ValueError("--lss-ratio must be in [0, 1]")
+    if args.clean_lss_per_batch < 0:
+        raise ValueError("--clean-lss-per-batch must be non-negative")
     seed_everything(args.seed)
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -178,7 +199,10 @@ def main() -> None:
     focal_train_dataset = FocalAudioDataset(focal_train, data_root / "train_audio", label_to_index, audio_config, training=True)
     focal_valid_dataset = FocalAudioDataset(focal_valid, data_root / "train_audio", label_to_index, audio_config, training=False)
     lss_dataset = LabeledSoundscapeDataset(lss_metadata, data_root / "train_soundscapes", label_to_index, audio_config)
-    lss_batch_size = max(1, math.ceil(args.batch_size * args.lss_ratio))
+    lss_batch_size = max(
+        1,
+        math.ceil(args.batch_size * args.lss_ratio) + args.clean_lss_per_batch,
+    )
     loader_args = {
         "num_workers": args.num_workers,
         "pin_memory": device.type == "cuda",
@@ -232,7 +256,7 @@ def main() -> None:
     history: list[dict[str, float]] = []
     for epoch in range(1, args.epochs + 1):
         epoch_started = time.time()
-        train_loss, observed_lss_ratio = train_epoch(
+        train_loss, observed_lss_ratio, observed_clean_lss = train_epoch(
             model, focal_train_loader, lss_cycle, optimizer, criterion, scaler, device, args, use_amp
         )
         valid_loss, targets, predictions, filenames = evaluate_focal(
@@ -246,6 +270,7 @@ def main() -> None:
             "valid_loss": valid_loss,
             "valid_macro_auc": valid_auc,
             "observed_lss_ratio": observed_lss_ratio,
+            "observed_clean_lss_per_batch": observed_clean_lss,
             "learning_rate": optimizer.param_groups[0]["lr"],
             "seconds": time.time() - epoch_started,
         }
@@ -329,7 +354,7 @@ def main() -> None:
             "lss_mix_lambda": args.lss_mix_lambda,
             "focal_mixup_probability": args.focal_mixup_probability,
             "focal_mixup_lambda": args.focal_mixup_lambda,
-            "clean_lss_per_batch": 0,
+            "clean_lss_per_batch": args.clean_lss_per_batch,
         },
         "prior_features": {
             "status": "E2a",
