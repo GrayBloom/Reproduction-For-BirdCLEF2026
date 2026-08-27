@@ -483,3 +483,51 @@ bash scripts/run_perch_finetune.sh \
 ```
 
 输出的 `outputs/effv2s_perch_finetune/best.pt` 与 baseline checkpoint 结构一致，可以复用单模型 Kaggle 推理脚本。
+
+## 14. E2a LSS injection
+
+E2a 从 Perch fine-tune 的 `best.pt` 初始化，对 25% focal 样本注入精确带标签的 LSS 5 秒窗口：
+
+```bash
+bash scripts/run_lss_injection_smoke.sh
+```
+
+Smoke 成功后执行完整训练：
+
+```bash
+bash scripts/run_lss_injection.sh \
+  --finetune-checkpoint /workspace/BirdCLEF/outputs/effv2s_perch_finetune/best.pt \
+  --device cuda \
+  --epochs 10 \
+  --batch-size 16
+```
+
+E2a 默认参数：
+
+```text
+LSS ratio = 0.25
+LSS waveform lambda = 0.5
+LSS label sum cap = 0.5
+clean LSS per batch = 0
+USS pseudo labels = disabled
+```
+
+## 15. E2b LSS injection + clean LSS
+
+E2b 与 E2a 从相同的 Perch fine-tune checkpoint 开始，只增加每个 batch 2 个不混合的 clean LSS 窗口：
+
+```bash
+bash scripts/run_lss_injection_e2b_smoke.sh
+```
+
+GPU 完整训练：
+
+```bash
+bash scripts/run_lss_injection_e2b.sh
+```
+
+默认输出目录：
+
+```text
+outputs/effv2s_lss_e2b
+```

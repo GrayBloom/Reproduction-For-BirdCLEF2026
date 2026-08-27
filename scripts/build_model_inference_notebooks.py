@@ -31,6 +31,18 @@ MODEL_SPECS = [
         "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
         "batch_size": 8,
     },
+    {
+        "key": "effv2s_lss_e2a",
+        "display": "EfficientNetV2-S Perch Fine-tune + LSS Injection E2a",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
+    {
+        "key": "effv2s_lss_e2b",
+        "display": "EfficientNetV2-S Perch Fine-tune + LSS Injection E2b",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
 ]
 
 
