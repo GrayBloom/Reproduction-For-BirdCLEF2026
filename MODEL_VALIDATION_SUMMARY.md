@@ -21,6 +21,7 @@
 | EfficientNetV2-S | `tf_efficientnetv2_s.in21k_ft_in1k` | 是 | 8 | 15 | 0.939134 | 0.939134 | **0.77876** | **0.77178** |
 | EfficientNetV2-S + Perch distill → fine-tune | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 12 | **0.948410** | 0.946069 | **0.79002** | **0.77723** |
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2a) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 2 | 0.942567 | 0.940749 | **0.83394** | **0.82994** |
+| EfficientNetV2-S + Perch fine-tune + LSS injection (E2b) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 6 | 0.943681 | 0.941940 | **0.86574** | **0.86728** |
 | ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
 
 ## 注意事项
@@ -37,6 +38,7 @@ bash scripts/run_sed_baseline_b0.sh
 
 ```text
 EfficientNetV2-S + Perch distill → fine-tune  0.948410
+EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)  0.943681
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)  0.942567
 EfficientNetV2-S  0.939134
 EfficientNet-B3   0.928051
@@ -54,6 +56,7 @@ B3：LB 0.75029，PB 0.73937
 EfficientNetV2-S：LB 0.77876，PB 0.77178
 EfficientNetV2-S + Perch distill → fine-tune：LB 0.79002，PB 0.77723
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)：LB 0.83394，PB 0.82994
+EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)：LB 0.86574，PB 0.86728
 ConvNeXt-Tiny：LB 0.63196，PB 0.62828
 ```
 
@@ -95,3 +98,25 @@ train loss：2.522226
 valid loss：2.442009
 valid Macro ROC-AUC：0.942567
 ```
+
+## LSS injection E2b 阶段结论
+
+E2b 与 E2a 使用相同的 LSS 注入比例（25%）和波形混合系数（0.5），额外在每个
+focal batch 附加 2 条未混合的干净 LSS 样本。
+
+```text
+E2a → E2b 本地最佳验证 AUC：0.942567 → 0.943681（+0.001114）
+E2a → E2b LB：0.83394 → 0.86574（+0.03180）
+E2a → E2b PB：0.82994 → 0.86728（+0.03734）
+```
+
+最佳 checkpoint 来自第 6 epoch，对应：
+
+```text
+train loss：2.152641
+valid loss：2.503342
+valid Macro ROC-AUC：0.943681
+```
+
+注：当前 `outputs` 中没有独立的 E3b 训练目录；上述分数按现有权重目录
+`effv2s_lss_e2b` 记录为 E2b。
