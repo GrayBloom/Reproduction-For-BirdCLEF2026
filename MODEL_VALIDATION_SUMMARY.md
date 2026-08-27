@@ -1,6 +1,6 @@
 # BirdCLEF2026 SED Baseline Validation Summary
 
-记录日期：2026-08-25
+记录日期：2026-08-27
 
 ## 当前验证设置
 
@@ -20,6 +20,7 @@
 | B3 | `tf_efficientnet_b3.ns_jft_in1k` | 是 | 16 | 14 | 0.928051 | 0.927542 | **0.75029** | **0.73937** |
 | EfficientNetV2-S | `tf_efficientnetv2_s.in21k_ft_in1k` | 是 | 8 | 15 | 0.939134 | 0.939134 | **0.77876** | **0.77178** |
 | EfficientNetV2-S + Perch distill → fine-tune | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 12 | **0.948410** | 0.946069 | **0.79002** | **0.77723** |
+| EfficientNetV2-S + Perch fine-tune + LSS injection (E2a) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 2 | 0.942567 | 0.940749 | **0.83394** | **0.82994** |
 | ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
 
 ## 注意事项
@@ -35,8 +36,9 @@ bash scripts/run_sed_baseline_b0.sh
 ## 当前排序
 
 ```text
-EfficientNetV2-S  0.939134
 EfficientNetV2-S + Perch distill → fine-tune  0.948410
+EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)  0.942567
+EfficientNetV2-S  0.939134
 EfficientNet-B3   0.928051
 EfficientNet-B0   0.925109  # 但没有使用 pretrained
 ConvNeXt-Tiny     0.834582
@@ -51,6 +53,7 @@ B0：LB 0.71450，PB 0.73099
 B3：LB 0.75029，PB 0.73937
 EfficientNetV2-S：LB 0.77876，PB 0.77178
 EfficientNetV2-S + Perch distill → fine-tune：LB 0.79002，PB 0.77723
+EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)：LB 0.83394，PB 0.82994
 ConvNeXt-Tiny：LB 0.63196，PB 0.62828
 ```
 
@@ -72,4 +75,23 @@ PB：0.77178 → 0.77723（+0.00545）
 train loss：1.643031
 valid loss：2.242918
 valid Macro ROC-AUC：0.948410
+```
+
+## LSS injection E2a 阶段结论
+
+E2a 从 Perch fine-tune 的最佳权重继续训练，训练时以约 25% 的比例注入 LSS，
+波形混合系数为 0.5；本地验证仍只使用原始 focal holdout。
+
+```text
+本地最佳验证 AUC：0.948410 → 0.942567（-0.005843）
+LB：0.79002 → 0.83394（+0.04392）
+PB：0.77723 → 0.82994（+0.05271）
+```
+
+最佳 checkpoint 来自第 2 epoch，对应：
+
+```text
+train loss：2.522226
+valid loss：2.442009
+valid Macro ROC-AUC：0.942567
 ```
