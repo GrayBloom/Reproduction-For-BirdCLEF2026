@@ -28,7 +28,8 @@ The repository currently reproduces the early and middle stages of the pipeline:
    - **E2b:** mixed LSS injection plus clean LSS samples in each batch.
 5. Kaggle-compatible CPU inference notebooks with an empty-test-directory smoke test.
 
-The next planned stage is USS pseudo-label generation and Noisy Student training.
+The first USS pseudo-label / Noisy Student implementation is included. Its
+experiments have not yet been trained or leaderboard-evaluated.
 
 ## Repository layout
 
@@ -102,6 +103,10 @@ bash scripts/run_perch_finetune.sh
 # 4. Run LSS experiments
 bash scripts/run_lss_injection.sh
 bash scripts/run_lss_injection_e2b.sh
+
+# 5. Generate conservative E2b teacher pseudo-labels, inspect them, then train USS-1
+bash scripts/run_generate_uss_pseudolabels.sh
+bash scripts/run_uss_noisy_student.sh
 ```
 
 Review the shell scripts before execution and adjust paths, batch size, worker

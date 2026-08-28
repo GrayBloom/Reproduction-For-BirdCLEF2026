@@ -264,6 +264,33 @@ best supervised/KD model
 supervised/KD → PL iteration 1 → PL iteration 2
 ```
 
+### 当前 USS-1 实现
+
+当前代码将 USS 定义为 `train_soundscapes` 中未出现在
+`train_soundscapes_labels.csv` 的音频。第一轮以 E2b checkpoint 为 teacher：
+
+```bash
+# 先生成完整 soft probability cache，并得到保守筛选后的 pseudo_labels.csv
+DEVICE=cuda bash scripts/run_generate_uss_pseudolabels.sh
+
+# 检查 cache/uss_e2b_teacher_v1/pseudo_label_summary.json 和类别计数后再训练
+DEVICE=cuda bash scripts/run_uss_noisy_student.sh
+```
+
+伪标签生成会保留完整的 234 类 soft probability（`float16` NPZ），并根据
+top-1 置信度、top-1/top-2 margin、以及单类别最大样本数得到可训练窗口。不要
+跳过检查直接降低阈值：空伪标签说明阈值需校准，类别极度集中则说明需要提高阈值或
+降低 `MAX_PER_CLASS`。
+
+USS-1 默认训练参数与方案的第一轮设计对齐：
+
+- PL injection ratio：`0.75`，label sum cap：`0.75`；
+- LSS injection ratio：`0.25`，且与 PL 注入的 focal 样本互斥；
+- 每 batch 追加 2 条 clean LSS；
+- PL 使用 teacher top-3 soft target 的 power transform（默认 power `2.0`）；
+- `drop_path_rate=0.15`；
+- USS loader 按每个 soundscape 的累计 teacher confidence 做 weighted sampling。
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist
