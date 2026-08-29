@@ -1,6 +1,6 @@
 # BirdCLEF2026 SED Baseline Validation Summary
 
-记录日期：2026-08-27
+记录日期：2026-08-28
 
 ## 当前验证设置
 
@@ -22,6 +22,7 @@
 | EfficientNetV2-S + Perch distill → fine-tune | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 12 | **0.948410** | 0.946069 | **0.79002** | **0.77723** |
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2a) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 2 | 0.942567 | 0.940749 | **0.83394** | **0.82994** |
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2b) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 6 | 0.943681 | 0.941940 | **0.86574** | **0.86728** |
+| EfficientNetV2-S + USS-1 Noisy Student | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 16 | 8 | 0.936169 | 0.936114 | **0.84643** | **0.84549** |
 | ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
 
 ## 注意事项
@@ -41,6 +42,7 @@ EfficientNetV2-S + Perch distill → fine-tune  0.948410
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)  0.943681
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)  0.942567
 EfficientNetV2-S  0.939134
+EfficientNetV2-S + USS-1 Noisy Student  0.936169
 EfficientNet-B3   0.928051
 EfficientNet-B0   0.925109  # 但没有使用 pretrained
 ConvNeXt-Tiny     0.834582
@@ -57,6 +59,7 @@ EfficientNetV2-S：LB 0.77876，PB 0.77178
 EfficientNetV2-S + Perch distill → fine-tune：LB 0.79002，PB 0.77723
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)：LB 0.83394，PB 0.82994
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)：LB 0.86574，PB 0.86728
+EfficientNetV2-S + USS-1 Noisy Student：LB 0.84643，PB 0.84549
 ConvNeXt-Tiny：LB 0.63196，PB 0.62828
 ```
 
@@ -120,3 +123,26 @@ valid Macro ROC-AUC：0.943681
 
 注：当前 `outputs` 中没有独立的 E3b 训练目录；上述分数按现有权重目录
 `effv2s_lss_e2b` 记录为 E2b。
+
+## USS-1 Noisy Student 阶段结论
+
+USS-1 从 E2b checkpoint 初始化，使用 24,483 个高置信 USS pseudo-label windows，
+并采用 75% 的 PL 注入、25% 的互斥 LSS 注入、每 batch 2 条 clean LSS、top-3 soft
+target power transform 和 `drop_path_rate=0.15`。
+
+```text
+E2b → USS-1 本地最佳验证 AUC：0.943681 → 0.936169（-0.007512）
+E2b → USS-1 LB：0.86574 → 0.84643（-0.01931）
+E2b → USS-1 PB：0.86728 → 0.84549（-0.02179）
+```
+
+最佳 checkpoint 来自第 8 epoch，对应：
+
+```text
+train loss：2.982227
+valid loss：2.182157
+valid Macro ROC-AUC：0.936169
+```
+
+这说明当前 USS-1 配方尚未超过 E2b；不要用 USS-1 生成第二轮伪标签。后续应先收紧
+伪标签筛选或降低 PL 注入强度，再进行下一轮消融。
