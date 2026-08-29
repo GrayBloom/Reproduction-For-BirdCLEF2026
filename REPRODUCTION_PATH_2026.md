@@ -291,6 +291,14 @@ USS-1 默认训练参数与方案的第一轮设计对齐：
 - `drop_path_rate=0.15`；
 - USS loader 按每个 soundscape 的累计 teacher confidence 做 weighted sampling。
 
+USS-1 的 `pseudo_ratio=0.75` 首次实验未超过 E2b，因此先做两个只改变 PL 注入比例的
+保守消融（其余默认参数保持一致）：
+
+```bash
+bash scripts/run_uss_noisy_student_pl025.sh  # output: outputs/effv2s_uss_ns1_pl025
+bash scripts/run_uss_noisy_student_pl040.sh  # output: outputs/effv2s_uss_ns1_pl040
+```
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist
