@@ -43,6 +43,12 @@ MODEL_SPECS = [
         "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
         "batch_size": 8,
     },
+    {
+        "key": "effv2s_uss_ns1",
+        "display": "EfficientNetV2-S USS-1 Noisy Student",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
 ]
 
 
