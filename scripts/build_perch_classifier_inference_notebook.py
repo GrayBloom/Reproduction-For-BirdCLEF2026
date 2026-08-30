@@ -25,10 +25,12 @@ This notebook runs a frozen Perch v2 ONNX embedding extractor followed by a
 competition-trained 234-class BirdCLEF MLP head. It is a standalone Perch-adapted
 model, not the CNN SED pipeline.
 
-Attach two Kaggle Datasets:
+Attach three Kaggle Datasets:
 
 1. the complete `perch_birdclef_head_mlp` output folder;
 2. `perch_v2_no_dft.onnx`.
+3. an offline-wheel folder containing Python 3.12 Linux wheels for
+   `onnxruntime` and `soundfile` (including their unresolved dependencies).
 
 Kaggle hidden rerun is CPU-only. If the public test directory is empty, the
 notebook performs a three-soundscape format smoke test from `train_soundscapes`.
@@ -74,12 +76,29 @@ print('PERCH ONNX:', PERCH_ONNX)
 print('INFERENCE SCRIPT:', INFER_SCRIPT)
 assert DATA_ROOT.exists() and HEAD_CHECKPOINT.exists() and PERCH_ONNX.exists()
 """),
-        cell("code", """import importlib.util
+        cell("code", """import importlib
+import importlib.util
 
-missing = [name for name in ('onnxruntime', 'soundfile') if importlib.util.find_spec(name) is None]
+required = ('onnxruntime', 'soundfile')
+missing = [name for name in required if importlib.util.find_spec(name) is None]
 if missing:
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'onnxruntime==1.19.2', 'soundfile==0.12.1'], check=True)
-    print('Installed:', missing)
+    wheel_dirs = sorted({wheel.parent for wheel in INPUT_ROOT.rglob('*.whl')})
+    if not wheel_dirs:
+        raise RuntimeError(
+            'Kaggle Internet is disabled and onnxruntime is not preinstalled. '
+            'Attach an offline-wheel Dataset containing CPython 3.12 Linux wheels.'
+        )
+    install_cmd = [sys.executable, '-m', 'pip', 'install', '--no-index']
+    for wheel_dir in wheel_dirs:
+        install_cmd.extend(['--find-links', str(wheel_dir)])
+    install_cmd.extend(['onnxruntime', 'soundfile'])
+    print('Offline install:', ' '.join(install_cmd))
+    subprocess.run(install_cmd, check=True)
+    importlib.invalidate_caches()
+    missing = [name for name in required if importlib.util.find_spec(name) is None]
+    if missing:
+        raise RuntimeError(f'Offline installation completed but imports are still missing: {missing}')
+    print('Installed from attached wheels:', required)
 else:
     print('Runtime packages already available')
 """),

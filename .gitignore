@@ -5,3 +5,5 @@ __pycache__/
 *.pyc
 /models
 models.zip
+/kaggle_perch_cpu_wheels
+kaggle_perch_cpu_wheels.zip
