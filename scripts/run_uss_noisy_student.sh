@@ -44,7 +44,7 @@ ARGS=(
   --pseudo-label-sum "${PSEUDO_LABEL_SUM:-0.75}" \
   --pseudo-top-k "${PSEUDO_TOP_K:-3}" \
   --pseudo-power "${PSEUDO_POWER:-2.0}" \
-  --pseudo-sampler "${PSEUDO_SAMPLER:-weighted}" \
+  --pseudo-sampler "${PSEUDO_SAMPLER:-max-label-sum}" \
   --drop-path-rate "${DROP_PATH_RATE:-0.15}" \
   --device "${DEVICE:-cuda}"
 )

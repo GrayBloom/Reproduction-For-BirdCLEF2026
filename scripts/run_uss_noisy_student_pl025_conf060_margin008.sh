@@ -17,7 +17,8 @@ Prerequisite:
   bash scripts/run_refilter_uss_pseudolabels.sh
 
 Uses the re-filtered confidence>=0.60, margin>=0.08 pseudo-label table with
-PL ratio 0.25. Default output: outputs/effv2s_uss_ns1_pl025_conf060_margin008
+PL ratio 0.25 and per-file max-label-sum sampling. Default output:
+outputs/effv2s_uss_ns1_pl025_conf060_margin008_maxlabels
 EOF
   exit 0
 fi
@@ -32,5 +33,5 @@ exec env \
   PSEUDO_PREDICTION_CACHE="${SOURCE_CACHE}" \
   PSEUDO_RATIO="${PSEUDO_RATIO:-0.25}" \
   LSS_RATIO="${LSS_RATIO:-0.25}" \
-  OUTPUT_DIR="${OUTPUT_DIR:-${ROOT_DIR}/outputs/effv2s_uss_ns1_pl025_conf060_margin008}" \
+  OUTPUT_DIR="${OUTPUT_DIR:-${ROOT_DIR}/outputs/effv2s_uss_ns1_pl025_conf060_margin008_maxlabels}" \
   bash "${SCRIPT_DIR}/run_uss_noisy_student.sh"
