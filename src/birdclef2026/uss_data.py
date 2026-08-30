@@ -145,12 +145,13 @@ class PseudoLabelDataset(Dataset):
         return len(self.metadata)
 
     def _target(self, cache_index: int) -> torch.Tensor:
-        probabilities = torch.from_numpy(self.probabilities[cache_index].astype(np.float32, copy=True))
-        top_k = min(self.pseudo_top_k, len(probabilities))
-        top_indices = torch.topk(probabilities, k=top_k).indices
-        target = torch.zeros_like(probabilities)
-        target[top_indices] = probabilities[top_indices].pow(self.pseudo_power)
-        return target / target.sum().clamp_min(1e-8) * self.label_sum
+        target = make_soft_pseudo_targets(
+            self.probabilities[[cache_index]],
+            top_k=self.pseudo_top_k,
+            power=self.pseudo_power,
+            label_sum=self.label_sum,
+        )[0]
+        return torch.from_numpy(target)
 
     def __getitem__(self, index: int):
         row = self.metadata.iloc[index]
@@ -167,8 +168,72 @@ class PseudoLabelDataset(Dataset):
         )
 
 
-def pseudo_sampling_weights(metadata: pd.DataFrame) -> torch.DoubleTensor:
-    """Prefer soundscapes with more confident total teacher evidence."""
+def make_soft_pseudo_targets(
+    probabilities: np.ndarray,
+    top_k: int,
+    power: float,
+    label_sum: float,
+) -> np.ndarray:
+    """Apply the same sparse soft-target transform used during USS training."""
+    probabilities = np.asarray(probabilities, dtype=np.float32)
+    if probabilities.ndim != 2:
+        raise ValueError(f"Expected [windows, classes] probabilities, got {probabilities.shape}")
+    if top_k < 1 or power <= 0 or label_sum <= 0:
+        raise ValueError("top_k, power, and label_sum must be positive")
+    top_k = min(top_k, probabilities.shape[1])
+    top_indices = np.argpartition(-probabilities, kth=top_k - 1, axis=1)[:, :top_k]
+    targets = np.zeros_like(probabilities, dtype=np.float32)
+    selected = np.take_along_axis(probabilities, top_indices, axis=1) ** power
+    np.put_along_axis(targets, top_indices, selected, axis=1)
+    return targets / np.maximum(targets.sum(axis=1, keepdims=True), 1e-8) * label_sum
+
+
+def pseudo_max_label_sum_weights(
+    dataset: PseudoLabelDataset,
+) -> tuple[torch.DoubleTensor, dict[str, float | int | str]]:
+    """Sample USS windows by per-file sum of per-class soft-target maxima.
+
+    For every source soundscape, take the maximum transformed soft target for
+    each class across its accepted windows, then sum those class maxima. Every
+    window from the same file receives that file score divided by its accepted
+    window count. Thus a file's *total* sampling mass is its label-max sum,
+    rather than being inflated by repeated calls of one species.
+    """
+    metadata = dataset.metadata.reset_index(drop=True)
+    cache_indices = metadata["cache_index"].astype(int).to_numpy()
+    targets = make_soft_pseudo_targets(
+        dataset.probabilities[cache_indices],
+        top_k=dataset.pseudo_top_k,
+        power=dataset.pseudo_power,
+        label_sum=dataset.label_sum,
+    )
+    filenames = metadata["filename"].astype(str).to_numpy()
+    unique_files, inverse = np.unique(filenames, return_inverse=True)
+    file_scores = np.zeros(len(unique_files), dtype=np.float64)
+    file_counts = np.bincount(inverse, minlength=len(unique_files)).astype(np.float64)
+    for file_index in range(len(unique_files)):
+        file_targets = targets[inverse == file_index]
+        file_scores[file_index] = float(file_targets.max(axis=0).sum())
+
+    weights = file_scores[inverse] / np.maximum(file_counts[inverse], 1.0)
+    weights = weights / max(float(weights.mean()), 1e-8)
+    diagnostics: dict[str, float | int | str] = {
+        "method": "per_file_class_max_sum",
+        "accepted_windows": int(len(metadata)),
+        "source_soundscapes": int(len(unique_files)),
+        "mean_accepted_windows_per_file": float(file_counts.mean()),
+        "file_label_max_sum_min": float(file_scores.min()),
+        "file_label_max_sum_median": float(np.median(file_scores)),
+        "file_label_max_sum_max": float(file_scores.max()),
+        "row_weight_min": float(weights.min()),
+        "row_weight_median": float(np.median(weights)),
+        "row_weight_max": float(weights.max()),
+    }
+    return torch.as_tensor(weights, dtype=torch.double), diagnostics
+
+
+def pseudo_legacy_confidence_weights(metadata: pd.DataFrame) -> torch.DoubleTensor:
+    """Previous proxy sampler, retained only for ablation compatibility."""
     file_confidence = metadata.groupby("filename")["confidence"].sum()
     weights = metadata["filename"].map(file_confidence).astype(float).to_numpy()
     return torch.as_tensor(weights / max(weights.mean(), 1e-8), dtype=torch.double)

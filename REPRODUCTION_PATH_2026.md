@@ -299,6 +299,24 @@ bash scripts/run_uss_noisy_student_pl025.sh  # output: outputs/effv2s_uss_ns1_pl
 bash scripts/run_uss_noisy_student_pl040.sh  # output: outputs/effv2s_uss_ns1_pl040
 ```
 
+为了尝试更干净的 USS，不需要重复执行 teacher 推理。可以直接从已有全量候选表重筛：
+
+```bash
+# 默认生成 cache/uss_e2b_teacher_conf060_margin008
+bash scripts/run_refilter_uss_pseudolabels.sh
+
+# 使用该重筛结果训练 PL=0.25 的高精度版本；USS 按每个 soundscape 的
+# per-class soft-label maximum 之和采样，避免重复叫声文件主导训练。
+bash scripts/run_uss_noisy_student_pl025_conf060_margin008.sh
+```
+
+还可测试极高精度 PL 分支（`confidence >= 0.85`、`margin >= 0.15`）：
+
+```bash
+bash scripts/run_refilter_uss_pseudolabels_conf085_margin015.sh
+bash scripts/run_uss_noisy_student_pl025_conf085_margin015_maxlabels.sh
+```
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist
