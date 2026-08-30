@@ -310,6 +310,13 @@ bash scripts/run_refilter_uss_pseudolabels.sh
 bash scripts/run_uss_noisy_student_pl025_conf060_margin008.sh
 ```
 
+还可测试极高精度 PL 分支（`confidence >= 0.85`、`margin >= 0.15`）：
+
+```bash
+bash scripts/run_refilter_uss_pseudolabels_conf085_margin015.sh
+bash scripts/run_uss_noisy_student_pl025_conf085_margin015_maxlabels.sh
+```
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist
