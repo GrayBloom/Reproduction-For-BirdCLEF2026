@@ -38,6 +38,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--teacher-checkpoint", type=Path, required=True)
     parser.add_argument("--pseudo-label-dir", type=Path, required=True)
+    parser.add_argument(
+        "--pseudo-prediction-cache",
+        type=Path,
+        default=None,
+        help="Optional shared uss_teacher_predictions.npz path for a re-filtered pseudo-label directory.",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--backbone", default=None)
     parser.add_argument("--batch-size", type=int, default=16)
@@ -185,7 +191,13 @@ def main() -> None:
     if args.lss_limit > 0:
         lss_metadata = lss_metadata.head(args.lss_limit).copy()
     pseudo_csv = args.pseudo_label_dir / "pseudo_labels.csv"
-    pseudo_cache = args.pseudo_label_dir / "uss_teacher_predictions.npz"
+    pseudo_cache = args.pseudo_prediction_cache or args.pseudo_label_dir / "uss_teacher_predictions.npz"
+    if not pseudo_csv.is_file():
+        raise FileNotFoundError(f"Missing accepted pseudo-label table: {pseudo_csv}")
+    if not pseudo_cache.is_file():
+        raise FileNotFoundError(
+            f"Missing probability cache: {pseudo_cache}. Pass --pseudo-prediction-cache when using a re-filtered directory."
+        )
     pseudo_metadata = pd.read_csv(pseudo_csv, dtype={"filename": str})
     if args.pseudo_limit > 0:
         pseudo_metadata = pseudo_metadata.head(args.pseudo_limit).copy()
