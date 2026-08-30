@@ -317,6 +317,29 @@ bash scripts/run_refilter_uss_pseudolabels_conf085_margin015.sh
 bash scripts/run_uss_noisy_student_pl025_conf085_margin015_maxlabels.sh
 ```
 
+### Perch-adapted BirdCLEF pseudo-label teacher
+
+当前 `perch_v2_no_dft.onnx` 是推理模型，不能端到端反向传播。因此实现的是可复现且
+更轻量的替代方式：冻结 Perch v2，提取 1536 维 embedding，再用 focal + LSS 的比赛标签
+训练一个 234 类 BirdCLEF MLP/linear head。该 head 与 CNN teacher 特征来源不同，可用于
+独立 USS PL 或 CNN–Perch 共识筛选。
+
+```bash
+# focal cache 已存在时只需提取一次 LSS cache
+PERCH_ONNX=models/perch_v2_no_dft.onnx PROVIDER=CPUExecutionProvider \
+  bash scripts/run_extract_perch_lss_embeddings.sh
+
+# 训练冻结 Perch embedding 上的 BirdCLEF 分类头
+DEVICE=cuda BATCH_SIZE=512 bash scripts/run_train_perch_embedding_classifier.sh
+
+# 生成独立 Perch-adapted USS soft PL cache
+PERCH_ONNX=models/perch_v2_no_dft.onnx PERCH_PROVIDER=CPUExecutionProvider DEVICE=cuda \
+  bash scripts/run_generate_perch_classifier_pseudolabels.sh
+```
+
+该流程不是 Perch backbone 的端到端 fine-tuning。若未来获取可训练的 Perch TensorFlow/JAX
+权重及完整训练图，再将其作为单独的更高成本实验实现。
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist

@@ -27,6 +27,8 @@ The repository currently reproduces the early and middle stages of the pipeline:
    - **E2a:** mixed LSS injection;
    - **E2b:** mixed LSS injection plus clean LSS samples in each batch.
 5. Kaggle-compatible CPU inference notebooks with an empty-test-directory smoke test.
+6. A frozen Perch v2 embedding extractor with a competition-trained BirdCLEF
+   linear/MLP classification head for an independent pseudo-label teacher.
 
 The first USS pseudo-label / Noisy Student implementation is included. Its
 experiments have not yet been trained or leaderboard-evaluated.
