@@ -29,7 +29,11 @@ from src.birdclef2026.lss_data import LabeledSoundscapeDataset, build_lss_metada
 from src.birdclef2026.lss_injection import CyclingLoader, inject_lss_waveforms, inject_pseudo_waveforms, normalize_label_sum
 from src.birdclef2026.metrics import macro_roc_auc
 from src.birdclef2026.model import SEDModel
-from src.birdclef2026.uss_data import PseudoLabelDataset, pseudo_sampling_weights
+from src.birdclef2026.uss_data import (
+    PseudoLabelDataset,
+    pseudo_legacy_confidence_weights,
+    pseudo_max_label_sum_weights,
+)
 from src.birdclef2026.utils import save_json, seed_everything, stage_runtime_files, to_json_safe
 
 
@@ -38,6 +42,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--teacher-checkpoint", type=Path, required=True)
     parser.add_argument("--pseudo-label-dir", type=Path, required=True)
+    parser.add_argument(
+        "--pseudo-prediction-cache",
+        type=Path,
+        default=None,
+        help="Optional shared uss_teacher_predictions.npz path for a re-filtered pseudo-label directory.",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--backbone", default=None)
     parser.add_argument("--batch-size", type=int, default=16)
@@ -56,7 +66,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pseudo-label-sum", type=float, default=0.75)
     parser.add_argument("--pseudo-top-k", type=int, default=3)
     parser.add_argument("--pseudo-power", type=float, default=2.0)
-    parser.add_argument("--pseudo-sampler", choices=["weighted", "uniform"], default="weighted")
+    parser.add_argument(
+        "--pseudo-sampler",
+        choices=["max-label-sum", "legacy-confidence", "uniform"],
+        default="max-label-sum",
+        help="USS sampling strategy. max-label-sum matches the competition write-up's per-file label-max weighting.",
+    )
     parser.add_argument("--focal-mixup-probability", type=float, default=0.5)
     parser.add_argument("--focal-mixup-lambda", type=float, default=0.5)
     parser.add_argument("--drop-path-rate", type=float, default=0.15)
@@ -185,7 +200,13 @@ def main() -> None:
     if args.lss_limit > 0:
         lss_metadata = lss_metadata.head(args.lss_limit).copy()
     pseudo_csv = args.pseudo_label_dir / "pseudo_labels.csv"
-    pseudo_cache = args.pseudo_label_dir / "uss_teacher_predictions.npz"
+    pseudo_cache = args.pseudo_prediction_cache or args.pseudo_label_dir / "uss_teacher_predictions.npz"
+    if not pseudo_csv.is_file():
+        raise FileNotFoundError(f"Missing accepted pseudo-label table: {pseudo_csv}")
+    if not pseudo_cache.is_file():
+        raise FileNotFoundError(
+            f"Missing probability cache: {pseudo_cache}. Pass --pseudo-prediction-cache when using a re-filtered directory."
+        )
     pseudo_metadata = pd.read_csv(pseudo_csv, dtype={"filename": str})
     if args.pseudo_limit > 0:
         pseudo_metadata = pseudo_metadata.head(args.pseudo_limit).copy()
@@ -207,8 +228,21 @@ def main() -> None:
     lss_loader = DataLoader(lss_dataset, batch_size=lss_batch, shuffle=True, drop_last=True, **loader_args)
     pseudo_batch = max(1, math.ceil(args.batch_size * args.pseudo_ratio))
     pseudo_sampler = None
-    if args.pseudo_sampler == "weighted":
-        pseudo_sampler = WeightedRandomSampler(pseudo_sampling_weights(pseudo_dataset.metadata), len(pseudo_dataset), replacement=True)
+    pseudo_sampling_summary: dict[str, object] = {"method": "uniform"}
+    if args.pseudo_sampler == "max-label-sum":
+        pseudo_weights, pseudo_sampling_summary = pseudo_max_label_sum_weights(pseudo_dataset)
+        pseudo_sampler = WeightedRandomSampler(pseudo_weights, len(pseudo_dataset), replacement=True)
+    elif args.pseudo_sampler == "legacy-confidence":
+        pseudo_weights = pseudo_legacy_confidence_weights(pseudo_dataset.metadata)
+        pseudo_sampler = WeightedRandomSampler(pseudo_weights, len(pseudo_dataset), replacement=True)
+        pseudo_sampling_summary = {
+            "method": "legacy_file_confidence_sum",
+            "accepted_windows": int(len(pseudo_dataset)),
+            "source_soundscapes": int(pseudo_dataset.metadata["filename"].nunique()),
+            "row_weight_min": float(pseudo_weights.min().item()),
+            "row_weight_median": float(pseudo_weights.median().item()),
+            "row_weight_max": float(pseudo_weights.max().item()),
+        }
     pseudo_loader = DataLoader(pseudo_dataset, batch_size=pseudo_batch, shuffle=pseudo_sampler is None, sampler=pseudo_sampler, drop_last=True, **loader_args)
 
     checkpoint = load_trusted_checkpoint(args.teacher_checkpoint)
@@ -226,6 +260,7 @@ def main() -> None:
     config = to_json_safe(vars(args))
     config.update({"resolved_backbone": backbone, "pseudo_samples": len(pseudo_dataset), "lss_segments": len(lss_dataset)})
     save_json(output_dir / "uss_noisy_student_config.json", config)
+    save_json(output_dir / "pseudo_sampling_summary.json", pseudo_sampling_summary)
     save_json(output_dir / "label_map.json", {str(i): label for i, label in enumerate(index_to_label)})
     logger.log("run_started", args=config, environment=environment_info(device), parameters=parameter_counts(model))
     best_auc, history = -float("inf"), []
@@ -249,7 +284,7 @@ def main() -> None:
     save_json(output_dir / "history.json", {"history": history, "best_valid_macro_auc": best_auc})
     report = {
         "setup": {"run_started_utc": started_at, "run_finished_utc": datetime.now(timezone.utc).isoformat(), "command_args": config, "environment": environment_info(device)},
-        "data_split": {"focal_method": "primary_label_stratified_holdout", "focal_train_rows": len(focal_train), "focal_valid_rows": len(focal_valid), "lss_segments": len(lss_dataset), "accepted_uss_pseudo_windows": len(pseudo_dataset), "num_classes": len(index_to_label)},
+        "data_split": {"focal_method": "primary_label_stratified_holdout", "focal_train_rows": len(focal_train), "focal_valid_rows": len(focal_valid), "lss_segments": len(lss_dataset), "accepted_uss_pseudo_windows": len(pseudo_dataset), "pseudo_sampling": pseudo_sampling_summary, "num_classes": len(index_to_label)},
         "model": {"class": "SEDModel", "backbone": backbone, "initialization": "E2b teacher checkpoint", "parameters": parameter_counts(model)},
         "loss": {"name": "weighted soft target cross entropy", "lss_label_sum_cap": args.lss_label_sum, "pseudo_label_sum_cap": args.pseudo_label_sum, "pseudo_power": args.pseudo_power},
         "augmentation": {"lss_ratio": args.lss_ratio, "clean_lss_per_batch": args.clean_lss_per_batch, "pseudo_ratio": args.pseudo_ratio, "pseudo_mix_lambda": args.pseudo_mix_lambda, "focal_mixup_probability": args.focal_mixup_probability, "drop_path_rate": args.drop_path_rate},

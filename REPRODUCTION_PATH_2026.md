@@ -299,6 +299,63 @@ bash scripts/run_uss_noisy_student_pl025.sh  # output: outputs/effv2s_uss_ns1_pl
 bash scripts/run_uss_noisy_student_pl040.sh  # output: outputs/effv2s_uss_ns1_pl040
 ```
 
+为了尝试更干净的 USS，不需要重复执行 teacher 推理。可以直接从已有全量候选表重筛：
+
+```bash
+# 默认生成 cache/uss_e2b_teacher_conf060_margin008
+bash scripts/run_refilter_uss_pseudolabels.sh
+
+# 使用该重筛结果训练 PL=0.25 的高精度版本；USS 按每个 soundscape 的
+# per-class soft-label maximum 之和采样，避免重复叫声文件主导训练。
+bash scripts/run_uss_noisy_student_pl025_conf060_margin008.sh
+```
+
+还可测试极高精度 PL 分支（`confidence >= 0.85`、`margin >= 0.15`）：
+
+```bash
+bash scripts/run_refilter_uss_pseudolabels_conf085_margin015.sh
+bash scripts/run_uss_noisy_student_pl025_conf085_margin015_maxlabels.sh
+```
+
+### Perch-adapted BirdCLEF pseudo-label teacher
+
+当前 `perch_v2_no_dft.onnx` 是推理模型，不能端到端反向传播。因此实现的是可复现且
+更轻量的替代方式：冻结 Perch v2，提取 1536 维 embedding，再用 focal + LSS 的比赛标签
+训练一个 234 类 BirdCLEF MLP/linear head。该 head 与 CNN teacher 特征来源不同，可用于
+独立 USS PL 或 CNN–Perch 共识筛选。
+
+```bash
+# focal cache 已存在时只需提取一次 LSS cache
+PERCH_ONNX=models/perch_v2_no_dft.onnx PROVIDER=CPUExecutionProvider \
+  bash scripts/run_extract_perch_lss_embeddings.sh
+
+# 训练冻结 Perch embedding 上的 BirdCLEF 分类头
+DEVICE=cuda BATCH_SIZE=512 bash scripts/run_train_perch_embedding_classifier.sh
+
+# 生成独立 Perch-adapted USS soft PL cache
+PERCH_ONNX=models/perch_v2_no_dft.onnx PERCH_PROVIDER=CPUExecutionProvider DEVICE=cuda \
+  bash scripts/run_generate_perch_classifier_pseudolabels.sh
+```
+
+该流程不是 Perch backbone 的端到端 fine-tuning。若未来获取可训练的 Perch TensorFlow/JAX
+权重及完整训练图，再将其作为单独的更高成本实验实现。
+
+### CNN–Perch agreement pseudo-labels
+
+在 CNN USS-1 和 Perch-adapted head 分别生成完整 USS soft probability cache 后，可按
+`filename + start_seconds` 对齐窗口。第一版只保留两个模型 top-1 类别相同，且双方满足
+各自 confidence / margin 门槛的窗口；输出概率为二者的 50/50 soft blend。这样可降低
+同一 CNN 路线自我迭代产生的确认偏差。
+
+```bash
+# 默认读取 cache/uss_ns2_teacher_v1 与 cache/uss_perch_birdclef_head_v1
+bash scripts/run_build_cnn_perch_agreement_pseudolabels.sh
+
+# 确认 pseudo_label_summary.json 的样本量和类别覆盖正常后，训练 CNN student
+DEVICE=cuda BATCH_SIZE=32 NUM_WORKERS=8 \
+  bash scripts/run_uss_noisy_student_cnn_perch_agreement.sh
+```
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist

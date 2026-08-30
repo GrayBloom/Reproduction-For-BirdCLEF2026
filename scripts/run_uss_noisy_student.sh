@@ -6,6 +6,7 @@ PYTHON_BIN="${PYTHON_BIN:-python}"
 DATA_ROOT="${DATA_ROOT:-${ROOT_DIR}/data}"
 TEACHER_CHECKPOINT="${TEACHER_CHECKPOINT:-${ROOT_DIR}/outputs/effv2s_lss_e2b/best.pt}"
 PSEUDO_LABEL_DIR="${PSEUDO_LABEL_DIR:-${ROOT_DIR}/cache/uss_e2b_teacher_v1}"
+PSEUDO_PREDICTION_CACHE="${PSEUDO_PREDICTION_CACHE:-}"
 OUTPUT_DIR="${OUTPUT_DIR:-${ROOT_DIR}/outputs/effv2s_uss_ns1}"
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
@@ -24,7 +25,8 @@ EOF
 fi
 
 cd "${ROOT_DIR}"
-"${PYTHON_BIN}" scripts/train_uss_noisy_student.py \
+ARGS=(
+  scripts/train_uss_noisy_student.py
   --data-root "${DATA_ROOT}" \
   --teacher-checkpoint "${TEACHER_CHECKPOINT}" \
   --pseudo-label-dir "${PSEUDO_LABEL_DIR}" \
@@ -42,6 +44,11 @@ cd "${ROOT_DIR}"
   --pseudo-label-sum "${PSEUDO_LABEL_SUM:-0.75}" \
   --pseudo-top-k "${PSEUDO_TOP_K:-3}" \
   --pseudo-power "${PSEUDO_POWER:-2.0}" \
-  --pseudo-sampler "${PSEUDO_SAMPLER:-weighted}" \
+  --pseudo-sampler "${PSEUDO_SAMPLER:-max-label-sum}" \
   --drop-path-rate "${DROP_PATH_RATE:-0.15}" \
   --device "${DEVICE:-cuda}"
+)
+if [[ -n "${PSEUDO_PREDICTION_CACHE}" ]]; then
+  ARGS+=(--pseudo-prediction-cache "${PSEUDO_PREDICTION_CACHE}")
+fi
+"${PYTHON_BIN}" "${ARGS[@]}"

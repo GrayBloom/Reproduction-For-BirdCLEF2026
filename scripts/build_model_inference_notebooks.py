@@ -61,6 +61,30 @@ MODEL_SPECS = [
         "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
         "batch_size": 8,
     },
+    {
+        "key": "effv2s_uss_ns1_pl025_conf060_margin008_maxlabels",
+        "display": "EfficientNetV2-S USS-1 (PL 0.25, Strict PL, Max-Label-Sum Sampling)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
+    {
+        "key": "effv2s_uss_ns1_pl025_conf075_margin012_maxlabels",
+        "display": "EfficientNetV2-S USS-1 (PL 0.25, PL Confidence 0.75, Max-Label-Sum Sampling)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
+    {
+        "key": "effv2s_uss_ns1_pl025_conf085_margin015_maxlabels",
+        "display": "EfficientNetV2-S USS-1 (PL 0.25, PL Confidence 0.85, Max-Label-Sum Sampling)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
+    {
+        "key": "effv2s_uss_ns2_pl025_conf060_margin008_maxlabels",
+        "display": "EfficientNetV2-S USS-2 (PL 0.25, PL Confidence 0.60, Max-Label-Sum Sampling)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
 ]
 
 
