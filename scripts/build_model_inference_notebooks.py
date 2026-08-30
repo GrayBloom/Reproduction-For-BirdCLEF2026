@@ -49,6 +49,18 @@ MODEL_SPECS = [
         "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
         "batch_size": 8,
     },
+    {
+        "key": "effv2s_uss_ns1_pl025",
+        "display": "EfficientNetV2-S USS-1 Noisy Student (PL Ratio 0.25)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
+    {
+        "key": "effv2s_uss_ns1_pl040",
+        "display": "EfficientNetV2-S USS-1 Noisy Student (PL Ratio 0.40)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
 ]
 
 

@@ -1,6 +1,6 @@
 # BirdCLEF2026 SED Baseline Validation Summary
 
-记录日期：2026-08-28
+记录日期：2026-08-29
 
 ## 当前验证设置
 
@@ -23,6 +23,8 @@
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2a) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 2 | 0.942567 | 0.940749 | **0.83394** | **0.82994** |
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2b) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 6 | 0.943681 | 0.941940 | **0.86574** | **0.86728** |
 | EfficientNetV2-S + USS-1 Noisy Student | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 16 | 8 | 0.936169 | 0.936114 | **0.84643** | **0.84549** |
+| EfficientNetV2-S + USS-1 Noisy Student (PL ratio 0.25) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 16 | 10 | 0.945037 | 0.943299 | **0.86539** | **0.86513** |
+| EfficientNetV2-S + USS-1 Noisy Student (PL ratio 0.40; observed 0.375) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 16 | 10 | 0.942293 | 0.937160 | **0.86879** | **0.86403** |
 | ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
 
 ## 注意事项
@@ -39,8 +41,10 @@ bash scripts/run_sed_baseline_b0.sh
 
 ```text
 EfficientNetV2-S + Perch distill → fine-tune  0.948410
+EfficientNetV2-S + USS-1 Noisy Student (PL ratio 0.25)  0.945037
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)  0.943681
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)  0.942567
+EfficientNetV2-S + USS-1 Noisy Student (PL ratio 0.40)  0.942293
 EfficientNetV2-S  0.939134
 EfficientNetV2-S + USS-1 Noisy Student  0.936169
 EfficientNet-B3   0.928051
@@ -60,6 +64,8 @@ EfficientNetV2-S + Perch distill → fine-tune：LB 0.79002，PB 0.77723
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)：LB 0.83394，PB 0.82994
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)：LB 0.86574，PB 0.86728
 EfficientNetV2-S + USS-1 Noisy Student：LB 0.84643，PB 0.84549
+EfficientNetV2-S + USS-1 Noisy Student（PL ratio 0.25）：LB 0.86539，PB 0.86513
+EfficientNetV2-S + USS-1 Noisy Student（PL ratio 0.40，实际 0.375）：LB 0.86879，PB 0.86403
 ConvNeXt-Tiny：LB 0.63196，PB 0.62828
 ```
 
@@ -146,3 +152,18 @@ valid Macro ROC-AUC：0.936169
 
 这说明当前 USS-1 配方尚未超过 E2b；不要用 USS-1 生成第二轮伪标签。后续应先收紧
 伪标签筛选或降低 PL 注入强度，再进行下一轮消融。
+
+## USS-1 PL injection ratio 消融
+
+在相同的 E2b teacher、USS pseudo-label cache、LSS 配方和训练轮数下，仅调整 PL
+注入比例。`batch_size=16` 时，配置为 0.40 的比例会按样本数四舍五入为 6/16，故实际
+观测比例为 0.375。
+
+| PL ratio（配置 / 实际） | 最佳本地 AUC | LB | PB | 相对 E2b PB |
+|---|---:|---:|---:|---:|
+| 0.25 / 0.25 | **0.945037** | 0.86539 | 0.86513 | -0.00215 |
+| 0.40 / 0.375 | 0.942293 | **0.86879** | 0.86403 | -0.00325 |
+
+0.25 显著修复了原始 0.75 PL 版本的本地验证退化，并且 PB 已接近 E2b；0.40 取得目前
+最高 LB，但 PB 仍低于 E2b。因此当前最稳健的单模型仍是 E2b，后续 USS 训练优先围绕
+0.25 附近继续调节伪标签质量、标签权重或学习率。
