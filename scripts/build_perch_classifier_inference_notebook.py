@@ -7,19 +7,34 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL_KEY = "perch_birdclef_head_mlp"
-OUTPUT_PATH = ROOT / "outputs" / MODEL_KEY / f"birdclef2026-{MODEL_KEY}-inference.ipynb"
+MODEL_SPECS = [
+    {
+        "key": "perch_birdclef_head_mlp",
+        "display": "Perch v2 embedding + BirdCLEF MLP head",
+    },
+    {
+        "key": "perch_head_student_perch_only_pl0125_v1",
+        "display": "Perch v2 BirdCLEF MLP student (Perch-only PL 0.125)",
+    },
+    {
+        "key": "perch_head_student_cnnperch_agree_pl0125_v1",
+        "display": "Perch v2 BirdCLEF MLP student (CNN-Perch Agreement PL 0.125)",
+    },
+]
 
 
 def cell(cell_type: str, source: str) -> dict:
     return {"cell_type": cell_type, "metadata": {}, "source": source.splitlines(keepends=True), **({"execution_count": None, "outputs": []} if cell_type == "code" else {})}
 
 
-def main() -> None:
-    if not OUTPUT_PATH.parent.exists():
-        raise FileNotFoundError(f"Missing model output directory: {OUTPUT_PATH.parent}")
+def build_notebook(spec: dict) -> Path:
+    model_key = spec["key"]
+    display = spec["display"]
+    output_path = ROOT / "outputs" / model_key / f"birdclef2026-{model_key}-inference.ipynb"
+    if not output_path.parent.exists():
+        raise FileNotFoundError(f"Missing model output directory: {output_path.parent}")
     cells = [
-        cell("markdown", """# BirdCLEF 2026: Perch v2 embedding + BirdCLEF MLP head inference
+        cell("markdown", f"""# BirdCLEF 2026: {display} inference
 
 This notebook runs a frozen Perch v2 ONNX embedding extractor followed by a
 competition-trained 234-class BirdCLEF MLP head. It is a standalone Perch-adapted
@@ -27,7 +42,7 @@ model, not the CNN SED pipeline.
 
 Attach three Kaggle Datasets:
 
-1. the complete `perch_birdclef_head_mlp` output folder;
+1. the complete `{model_key}` output folder;
 2. `perch_v2_no_dft.onnx`.
 3. an offline-wheel folder containing Python 3.12 Linux wheels for
    `onnxruntime` and `soundfile` (including their unresolved dependencies).
@@ -42,7 +57,7 @@ import pandas as pd
 
 DATA_ROOT = Path('/kaggle/input/competitions/birdclef-2026')
 INPUT_ROOT = Path('/kaggle/input')
-MODEL_KEY = 'perch_birdclef_head_mlp'
+MODEL_KEY = '__MODEL_KEY__'
 
 checkpoint_candidates = [
     path for path in INPUT_ROOT.rglob('best.pt')
@@ -75,7 +90,7 @@ print('HEAD CHECKPOINT:', HEAD_CHECKPOINT)
 print('PERCH ONNX:', PERCH_ONNX)
 print('INFERENCE SCRIPT:', INFER_SCRIPT)
 assert DATA_ROOT.exists() and HEAD_CHECKPOINT.exists() and PERCH_ONNX.exists()
-"""),
+""".replace("__MODEL_KEY__", model_key)),
         cell("code", """import importlib
 import importlib.util
 
@@ -147,9 +162,14 @@ Only a hidden rerun with populated official test audio produces a leaderboard-sc
 """),
     ]
     notebook = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}, "language_info": {"name": "python", "version": "3.11"}}, "nbformat": 4, "nbformat_minor": 5}
-    OUTPUT_PATH.write_text(json.dumps(notebook, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(OUTPUT_PATH)
+    output_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1), encoding="utf-8")
+    return output_path
 
 
 if __name__ == "__main__":
-    main()
+    for model_spec in MODEL_SPECS:
+        model_dir = ROOT / "outputs" / model_spec["key"]
+        if not model_dir.exists():
+            print(f"skip missing output directory: {model_dir}")
+            continue
+        print(build_notebook(model_spec))

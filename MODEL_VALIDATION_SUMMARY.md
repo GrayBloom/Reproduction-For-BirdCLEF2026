@@ -1,6 +1,6 @@
 # BirdCLEF2026 SED Baseline Validation Summary
 
-记录日期：2026-08-30
+记录日期：2026-08-31
 
 ## 当前验证设置
 
@@ -21,6 +21,8 @@
 | EfficientNetV2-S | `tf_efficientnetv2_s.in21k_ft_in1k` | 是 | 8 | 15 | 0.939134 | 0.939134 | **0.77876** | **0.77178** |
 | EfficientNetV2-S + Perch distill → fine-tune | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 12 | **0.948410** | 0.946069 | **0.79002** | **0.77723** |
 | Perch v2 embedding + BirdCLEF MLP head | Frozen Perch v2 1536-D embedding + MLP | Perch v2 + BirdCLEF focal/LSS head | 512 | 16 | **0.961651** | 0.961552 | **0.87027** | **0.87942** |
+| Perch head student (Perch-only PL 0.125) | Frozen Perch v2 1536-D embedding + MLP | Perch v2 + focal/LSS + Perch PL | 512 | 9 | 0.960049 | 0.959784 | **0.86596** | **0.87921** |
+| Perch head student (CNN-Perch agreement PL 0.125) | Frozen Perch v2 1536-D embedding + MLP | Perch v2 + focal/LSS + agreement PL | 512 | 2 | 0.960369 | 0.959616 | **0.86525** | **0.86977** |
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2a) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 2 | 0.942567 | 0.940749 | **0.83394** | **0.82994** |
 | EfficientNetV2-S + Perch fine-tune + LSS injection (E2b) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch | 16 | 6 | 0.943681 | 0.941940 | **0.86574** | **0.86728** |
 | EfficientNetV2-S + USS-1 Noisy Student | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 16 | 8 | 0.936169 | 0.936114 | **0.84643** | **0.84549** |
@@ -30,6 +32,8 @@
 | EfficientNetV2-S + USS-1 (PL 0.25, conf 0.75 / margin 0.12, max-label-sum) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 32 | 1 | **0.945475** | 0.942805 | **0.86973** | **0.86634** |
 | EfficientNetV2-S + USS-1 (PL 0.25, conf 0.85 / margin 0.15, max-label-sum) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + E2b teacher | 32 | 1 | 0.945179 | 0.941928 | **0.86935** | **0.86673** |
 | EfficientNetV2-S + USS-2 (PL 0.25, conf 0.60 / margin 0.08, max-label-sum) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + USS-1 teacher | 32 | 1 | 0.943529 | 0.942750 | **0.86559** | **0.86903** |
+| EfficientNetV2-S + E2b init + Perch-head PL (0.25) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + LSS-Clean + Perch head PL | 32 | 4 | 0.944162 | 0.944062 | **0.87019** | **0.87033** |
+| EfficientNetV2-S + E2b init + CNN-Perch agreement PL (0.125) | `tf_efficientnetv2_s.in21k_ft_in1k` | ImageNet + Perch + LSS-Clean + agreement PL | 32 | 1 | 0.945604 | 0.941582 | **0.87285** | **0.86536** |
 | ConvNeXt-Tiny | `convnext_tiny.in12k_ft_in1k` | 是 | 8 | 14 | 0.834582 | 0.833329 | **0.63196** | **0.62828** |
 
 ## 注意事项
@@ -46,10 +50,14 @@ bash scripts/run_sed_baseline_b0.sh
 
 ```text
 Perch v2 embedding + BirdCLEF MLP head  0.961651
+Perch head student (CNN-Perch agreement PL 0.125)  0.960369
+Perch head student (Perch-only PL 0.125)  0.960049
 EfficientNetV2-S + Perch distill → fine-tune  0.948410
+EfficientNetV2-S + E2b init + CNN-Perch agreement PL (0.125)  0.945604
 EfficientNetV2-S + USS-1 (PL 0.25, conf 0.75)  0.945475
 EfficientNetV2-S + USS-1 (PL 0.25, conf 0.85)  0.945179
 EfficientNetV2-S + USS-1 Noisy Student (PL ratio 0.25)  0.945037
+EfficientNetV2-S + E2b init + Perch-head PL (0.25)  0.944162
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)  0.943681
 EfficientNetV2-S + USS-2 (PL 0.25, conf 0.60)  0.943529
 EfficientNetV2-S + USS-1 (PL 0.25, conf 0.60)  0.943372
@@ -72,6 +80,8 @@ B3：LB 0.75029，PB 0.73937
 EfficientNetV2-S：LB 0.77876，PB 0.77178
 EfficientNetV2-S + Perch distill → fine-tune：LB 0.79002，PB 0.77723
 Perch v2 embedding + BirdCLEF MLP head：LB 0.87027，PB 0.87942
+Perch head student（Perch-only PL 0.125）：LB 0.86596，PB 0.87921
+Perch head student（CNN-Perch agreement PL 0.125）：LB 0.86525，PB 0.86977
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2a)：LB 0.83394，PB 0.82994
 EfficientNetV2-S + Perch fine-tune + LSS injection (E2b)：LB 0.86574，PB 0.86728
 EfficientNetV2-S + USS-1 Noisy Student：LB 0.84643，PB 0.84549
@@ -81,6 +91,8 @@ EfficientNetV2-S + USS-1（PL 0.25，conf 0.60 / margin 0.08，max-label-sum）�
 EfficientNetV2-S + USS-1（PL 0.25，conf 0.75 / margin 0.12，max-label-sum）：LB 0.86973，PB 0.86634
 EfficientNetV2-S + USS-1（PL 0.25，conf 0.85 / margin 0.15，max-label-sum）：LB 0.86935，PB 0.86673
 EfficientNetV2-S + USS-2（PL 0.25，conf 0.60 / margin 0.08，max-label-sum）：LB 0.86559，PB 0.86903
+EfficientNetV2-S + E2b init + Perch-head PL（0.25）：LB 0.87019，PB 0.87033
+EfficientNetV2-S + E2b init + CNN-Perch agreement PL（0.125）：LB 0.87285，PB 0.86536
 ConvNeXt-Tiny：LB 0.63196，PB 0.62828
 ```
 
@@ -244,3 +256,19 @@ PB：0.87688 → 0.87942（+0.00254）
 
 结论：Perch-adapted head 是当前 PB 最高的 standalone 模型，且与 CNN 的 public/private
 表现不同，确认它值得同时用于 CNN–Perch 共识 PL 与最终 rank ensemble。
+
+## Perch-only PL cross-teacher experiments
+
+用户提供的下列线上分数顺序均为 PB / LB，已转换为本文件的 LB / PB 列顺序。
+
+| 实验 | 最佳本地 AUC | LB | PB | 结论 |
+|---|---:|---:|---:|---|
+| Perch-only PL → E2b/LSS-Clean CNN student | 0.944162 | 0.87019 | 0.87033 | 相比 E2b 提升，但低于最佳 CNN USS-1。 |
+| CNN-Perch agreement PL → E2b/LSS-Clean CNN student | **0.945604** | **0.87285** | 0.86536 | LB 上升，但 PB 下降；严格共识覆盖过窄。 |
+| Perch-only PL → Perch head student | 0.960049 | 0.86596 | 0.87921 | 未超过原始 Perch head，纯 Perch self-training 不继续迭代。 |
+| CNN-Perch agreement PL → Perch head student | 0.960369 | 0.86525 | 0.86977 | 相比原始 Perch head 明显下降，不继续迭代。 |
+
+Perch-only PL 对 CNN student 有正向迁移（E2b PB 0.86728 → 0.87033），说明 Perch 提供的
+USS 信号具有独立价值；但 Perch head 自训练没有超过原始 Perch head（PB 0.87942），后续
+不再继续 Perch head student 的 PL 迭代。CNN–Perch strict agreement PL 虽提升 CNN 的 LB，
+但 PB 低于 E2b 与 Perch-only PL；当前共识规则过于窄，不作为主训练路线。
