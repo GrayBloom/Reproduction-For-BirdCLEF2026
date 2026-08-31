@@ -356,6 +356,19 @@ DEVICE=cuda BATCH_SIZE=32 NUM_WORKERS=8 \
   bash scripts/run_uss_noisy_student_cnn_perch_agreement.sh
 ```
 
+### Perch-head-only PL → E2b/LSS-Clean CNN student
+
+Perch-adapted head 的 standalone PB 已超过当前 CNN USS-1，因此先单独测试它作为 teacher，
+而不与 CNN cache 做共识。CNN student 从 E2b/LSS-Clean checkpoint 初始化，保留 LSS
+injector，并只将 USS PL 的来源替换为 Perch head。
+
+```bash
+DEVICE=cuda BATCH_SIZE=32 NUM_WORKERS=8 EPOCHS=12 \
+  bash scripts/run_uss_noisy_student_perch_head_e2b_lssclean.sh
+```
+
+默认输出：`outputs/effv2s_lssclean_perchhead_pl025_maxlabels_v1`。
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist
