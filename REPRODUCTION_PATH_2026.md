@@ -369,6 +369,34 @@ DEVICE=cuda BATCH_SIZE=32 NUM_WORKERS=8 EPOCHS=12 \
 
 默认输出：`outputs/effv2s_lssclean_perchhead_pl025_maxlabels_v1`。
 
+### Perch-only / agreement PL experiment matrix
+
+在 E2b/LSS-Clean 不再单独优化后，后续实验固定区分 teacher 来源和 student 架构：
+
+```bash
+# 0. 仅在首次训练 Perch-head student 前执行；生成可复用 USS Perch embedding cache
+PERCH_ONNX=models/perch_v2_no_dft.onnx PROVIDER=CUDAExecutionProvider \
+  bash scripts/run_extract_perch_uss_embeddings.sh
+
+# 1. Perch-only PL → E2b/LSS-Clean EfficientNetV2-S SED student
+bash scripts/run_uss_noisy_student_perch_head_e2b_lssclean.sh
+
+# 2. E2b-CNN + Perch 共识 PL → E2b/LSS-Clean EfficientNetV2-S SED student
+#    前提：先以 E2b 生成 cache/uss_e2b_clean_teacher_v1
+bash scripts/run_build_cnn_perch_agreement_e2b_lssclean.sh
+bash scripts/run_uss_noisy_student_cnn_perch_agreement_e2b_lssclean.sh
+
+# 3. Perch-only PL → Perch MLP head student
+bash scripts/run_train_perch_head_perch_only_pl.sh
+
+# 4. E2b-CNN + Perch 共识 PL → Perch MLP head student
+bash scripts/run_train_perch_head_cnn_perch_agreement_pl.sh
+```
+
+Perch-head student 的 `pseudo_sampling_fraction=0.125` 表示期望约 12.5% 的 embedding
+训练样本来自 USS soft PL；这不是 waveform PL injection ratio。因为 Perch-only 和尤其
+agreement PL 都可能类别集中，先用低比例以防止其压制 focal + LSS 真标签。
+
 ## 7. 阶段 F：专家模型
 
 ### Amphibia/Insecta specialist
