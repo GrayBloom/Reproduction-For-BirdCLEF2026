@@ -11,6 +11,7 @@ from torch import nn
 from torch.utils.data import Dataset
 
 from .data import parse_label_list
+from .uss_data import make_soft_pseudo_targets
 
 
 class PerchEmbeddingClassifier(nn.Module):
@@ -118,3 +119,65 @@ class LSSEmbeddingDataset(Dataset):
     def __getitem__(self, index: int):
         embedding = torch.from_numpy(self.embeddings[self.embedding_indices[index]].copy())
         return embedding, self.targets[index], "lss"
+
+
+def _window_key(filename: str, start_seconds: float) -> tuple[str, int]:
+    """Stable window key that avoids CSV floating-point representation drift."""
+    return str(filename), int(round(float(start_seconds) * 1000))
+
+
+class USSPseudoEmbeddingDataset(Dataset):
+    """Accepted USS pseudo-label windows paired with cached Perch embeddings."""
+
+    def __init__(
+        self,
+        pseudo_label_dir: Path,
+        embedding_cache: Path,
+        pseudo_top_k: int,
+        pseudo_power: float,
+        label_sum: float,
+    ) -> None:
+        pseudo_label_dir = Path(pseudo_label_dir)
+        metadata_path = pseudo_label_dir / "pseudo_labels.csv"
+        probability_path = pseudo_label_dir / "uss_teacher_predictions.npz"
+        self.metadata = pd.read_csv(metadata_path, dtype={"filename": str})
+        required = {"filename", "start_seconds", "cache_index", "confidence"}
+        if not required.issubset(self.metadata.columns):
+            raise ValueError(f"Pseudo-label metadata must contain {required}")
+        if self.metadata.empty:
+            raise ValueError(f"Pseudo-label metadata is empty: {metadata_path}")
+        probability_cache = np.load(probability_path, allow_pickle=False)
+        self.probabilities = np.asarray(probability_cache["probabilities"], dtype=np.float32)
+        embedding_data = np.load(embedding_cache, allow_pickle=False)
+        required_embedding_keys = {"filenames", "start_seconds", "embeddings"}
+        if not required_embedding_keys.issubset(embedding_data.files):
+            raise ValueError(f"USS embedding cache must contain {required_embedding_keys}")
+        self.embeddings = np.asarray(embedding_data["embeddings"], dtype=np.float32)
+        embedding_keys = [
+            _window_key(filename, start)
+            for filename, start in zip(embedding_data["filenames"].tolist(), embedding_data["start_seconds"].tolist())
+        ]
+        embedding_index = {key: index for index, key in enumerate(embedding_keys)}
+        self.embedding_indices: list[int] = []
+        for _, row in self.metadata.iterrows():
+            key = _window_key(str(row["filename"]), float(row["start_seconds"]))
+            if key not in embedding_index:
+                raise KeyError(f"Missing USS Perch embedding for {key}")
+            self.embedding_indices.append(embedding_index[key])
+        cache_indices = self.metadata["cache_index"].astype(int).to_numpy()
+        if cache_indices.max(initial=-1) >= len(self.probabilities):
+            raise IndexError("Pseudo-label cache_index exceeds probability cache length")
+        self.targets = make_soft_pseudo_targets(
+            self.probabilities[cache_indices],
+            top_k=pseudo_top_k,
+            power=pseudo_power,
+            label_sum=label_sum,
+        )
+
+    def __len__(self) -> int:
+        return len(self.embedding_indices)
+
+    def __getitem__(self, index: int):
+        embedding = torch.from_numpy(self.embeddings[self.embedding_indices[index]].copy())
+        target = torch.from_numpy(self.targets[index].copy())
+        return embedding, target, "pseudo"

@@ -85,6 +85,18 @@ MODEL_SPECS = [
         "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
         "batch_size": 8,
     },
+    {
+        "key": "effv2s_lssclean_cnnperch_agree_v1_pl0125",
+        "display": "EfficientNetV2-S E2b + CNN-Perch Agreement PL (0.125)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
+    {
+        "key": "effv2s_lssclean_perchhead_pl025_maxlabels_v1",
+        "display": "EfficientNetV2-S E2b + Perch-Head PL (0.25)",
+        "backbone": "tf_efficientnetv2_s.in21k_ft_in1k",
+        "batch_size": 8,
+    },
 ]
 
 

@@ -14,13 +14,15 @@ Usage:
   bash scripts/run_train_perch_embedding_classifier.sh
 
 Prerequisite: focal and LSS Perch embedding caches. The Perch ONNX model remains
-frozen; this trains only an MLP head aligned to the 234 BirdCLEF labels.
+frozen; this trains only an MLP head aligned to the 234 BirdCLEF labels. Set
+PSEUDO_LABEL_DIR, PSEUDO_EMBEDDING_CACHE, and PSEUDO_SAMPLING_FRACTION to train
+a Perch-head student from USS pseudo-labels.
 EOF
   exit 0
 fi
 
-cd "${ROOT_DIR}"
-"${PYTHON_BIN}" scripts/train_perch_embedding_classifier.py \
+ARGS=(
+  scripts/train_perch_embedding_classifier.py
   --data-root "${DATA_ROOT}" \
   --focal-embedding-cache "${FOCAL_CACHE}" \
   --lss-embedding-cache "${LSS_CACHE}" \
@@ -34,3 +36,21 @@ cd "${ROOT_DIR}"
   --learning-rate "${LEARNING_RATE:-1e-3}" \
   --lss-sampling-weight "${LSS_SAMPLING_WEIGHT:-8.0}" \
   --device "${DEVICE:-cuda}"
+)
+if [[ -n "${INIT_CHECKPOINT:-}" ]]; then
+  ARGS+=(--init-checkpoint "${INIT_CHECKPOINT}")
+fi
+if [[ -n "${PSEUDO_LABEL_DIR:-}" || -n "${PSEUDO_EMBEDDING_CACHE:-}" ]]; then
+  : "${PSEUDO_LABEL_DIR:?Set PSEUDO_LABEL_DIR when using pseudo labels}"
+  : "${PSEUDO_EMBEDDING_CACHE:?Set PSEUDO_EMBEDDING_CACHE when using pseudo labels}"
+  ARGS+=(
+    --pseudo-label-dir "${PSEUDO_LABEL_DIR}"
+    --pseudo-embedding-cache "${PSEUDO_EMBEDDING_CACHE}"
+    --pseudo-sampling-fraction "${PSEUDO_SAMPLING_FRACTION:-0.125}"
+    --pseudo-top-k "${PSEUDO_TOP_K:-3}"
+    --pseudo-power "${PSEUDO_POWER:-2.0}"
+    --pseudo-label-sum "${PSEUDO_LABEL_SUM:-0.75}"
+  )
+fi
+cd "${ROOT_DIR}"
+"${PYTHON_BIN}" "${ARGS[@]}"
